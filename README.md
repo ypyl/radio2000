@@ -12,20 +12,27 @@ Reference screenshot: `docs/reference/foobar2000-radio-playlist.png`.
 
 ## How to run
 
-Nothing plays audio yet. The scaffold builds and prints its version:
+One station, for ten seconds:
 
 ```
-cargo run
+cargo run -- "https://kathy.torontocast.com:1190/stream" --seconds 10
 ```
+
+Leave out `--seconds` and it plays until the stream ends. `--wav out.wav` writes
+what was decoded instead of playing it, which is how a run is checked on a
+machine with no sound device.
+
+The status lines are the foobar2000 idiom: station and genre from the headers,
+then `MP3 | 128 kbps | 44100 Hz | stereo`, then one line per now-playing update.
 
 `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`
 are the commands the gate runs.
 
 ## Where to start
 
-The first change is the audio path (M0 in the milestones below): one hard-coded
-station URL, ICY demuxed, decoded, played through the sound device, no UI. That
-is where the risk is. The UI framework is chosen after it runs, not before; see
+M0 is done: the audio path works from the command line, and that was the risk.
+The next change is M1: load a playlist file and show the station table. The UI
+framework is chosen against that running pipeline, not before it; see
 `adr/0001-rust-desktop-player.md`.
 
 The test corpus is `tests/fixtures/radio-playlist.m3u8`: 26 live stations
@@ -104,7 +111,7 @@ UI framework: undecided, tracked in `docs/decisions.md`.
 
 | Step | Deliverable | Proves |
 |---|---|---|
-| M0 | `cpal` + `reqwest` + `symphonia` plays one hard-coded SomaFM URL, CLI only | the risky part: ICY demux, decode, audio out |
+| M0 (done) | one station address plays from the CLI, ICY metadata split from audio | the risky part: ICY demux, decode, audio out |
 | M1 | `.m3u8` load, table UI, click-to-play, next/prev, live `Now playing` | the UX shape |
 | M2 | status line, reconnect with backoff, stall detection | survives reality |
 | M3 | SomaFM import, radio-browser search, multiple playlists, favourites, persistence | daily driver |
@@ -128,5 +135,6 @@ Expected size: 3k to 5k lines.
 
 ## Status
 
-Bootstrapped: the stack is recorded in `adr/0001-rust-desktop-player.md`, the
-scaffold builds, and the gate runs. No audio and no window yet. Next is M0.
+M0 works: one station plays from the command line, the now-playing title follows
+the stream, and the stop rule is tested. No window, no playlist file yet. Next is
+M1.

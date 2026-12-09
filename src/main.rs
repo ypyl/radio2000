@@ -1,12 +1,200 @@
-//! radio2000 is a radio-stream player for Windows.
-//!
-//! Bootstrap leaves the binary empty on purpose. The first change adds the ICY
-//! demuxer, the decoder and the audio output; until then `cargo run` only
-//! proves the toolchain builds and the gate runs.
+//! The command line: one station, one listen.
 
-fn main() {
-    println!(
-        "radio2000 {} (bootstrap: no audio path yet)",
-        env!("CARGO_PKG_VERSION")
-    );
+use std::process::ExitCode;
+
+use radio2000::engine;
+use radio2000::sink::{CpalSink, Sink, WavSink};
+use radio2000::status::TitleLine;
+use radio2000::{Result, stream};
+
+const USAGE: &str = "\
+radio2000: play one radio station
+
+usage:
+  radio2000 <address> [--seconds N] [--wav PATH]
+
+  <address>      the station's stream address
+  --seconds N    stop after N seconds; without it, play until the stream ends
+  --wav PATH     write what was decoded to a WAV file instead of playing it
+  -h, --help     show this text
+";
+
+struct Args {
+    address: String,
+    seconds: Option<f64>,
+    wav: Option<String>,
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            eprintln!("radio2000: {err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn run() -> Result<()> {
+    let args = match parse(std::env::args().skip(1)) {
+        Ok(Some(args)) => args,
+        Ok(None) => {
+            print!("{USAGE}");
+            return Ok(());
+        }
+        Err(message) => {
+            eprintln!("radio2000: {message}\n\n{USAGE}");
+            return Err(radio2000::Error::Http(message));
+        }
+    };
+
+    let mut sink: Box<dyn Sink> = match &args.wav {
+        Some(path) => Box::new(WavSink::new(path)?),
+        None => Box::new(CpalSink::new()),
+    };
+
+    let mut line = TitleLine::default();
+    let station = stream::open(&args.address, move |title| {
+        if let Some(shown) = line.update(title) {
+            println!("now playing: {shown}");
+        }
+    })?;
+
+    match &station.name {
+        Some(name) => println!("station: {name}"),
+        None => println!("station: {}", args.address),
+    }
+    if let Some(genre) = &station.genre {
+        println!("genre: {genre}");
+    }
+
+    let codec = codec_label(station.content_type.as_deref());
+    let bitrate = station.bitrate.clone();
+    let mut on_format = |format: engine::StreamFormat| {
+        let bitrate = match &bitrate {
+            Some(kbps) => format!("{kbps} kbps"),
+            None => "bitrate unknown".to_string(),
+        };
+        let layout = if format.channels == 1 {
+            "mono"
+        } else {
+            "stereo"
+        };
+        println!("{codec} | {bitrate} | {} Hz | {layout}", format.sample_rate);
+    };
+
+    let report = engine::play(station.reader, sink.as_mut(), args.seconds, &mut on_format)?;
+    let seconds = report.frames as f64 / f64::from(report.sample_rate);
+    println!("stopped after {seconds:.1}s");
+    Ok(())
+}
+
+/// Turns `content-type` into the label a listener recognises.
+fn codec_label(content_type: Option<&str>) -> &'static str {
+    let value = content_type.unwrap_or_default().to_ascii_lowercase();
+    if value.contains("mpeg") {
+        "MP3"
+    } else if value.contains("aac") {
+        "AAC"
+    } else if value.contains("ogg") {
+        "Ogg"
+    } else {
+        "audio"
+    }
+}
+
+fn parse(mut args: impl Iterator<Item = String>) -> std::result::Result<Option<Args>, String> {
+    let mut address = None;
+    let mut seconds = None;
+    let mut wav = None;
+
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "-h" | "--help" => return Ok(None),
+            "--seconds" => {
+                let value = args
+                    .next()
+                    .ok_or_else(|| "--seconds needs a number of seconds".to_string())?;
+                seconds = Some(parse_seconds(&value)?);
+            }
+            "--wav" => {
+                let path = args
+                    .next()
+                    .ok_or_else(|| "--wav needs a path".to_string())?;
+                wav = Some(path);
+            }
+            other if other.starts_with("--seconds=") => {
+                seconds = Some(parse_seconds(&other["--seconds=".len()..])?);
+            }
+            other if other.starts_with("--wav=") => {
+                wav = Some(other["--wav=".len()..].to_string());
+            }
+            other if other.starts_with('-') => {
+                return Err(format!("unknown option: {other}"));
+            }
+            other => {
+                if address.replace(other.to_string()).is_some() {
+                    return Err("only one address at a time".to_string());
+                }
+            }
+        }
+    }
+
+    let address = address.ok_or_else(|| "no station address given".to_string())?;
+    Ok(Some(Args {
+        address,
+        seconds,
+        wav,
+    }))
+}
+
+fn parse_seconds(value: &str) -> std::result::Result<f64, String> {
+    let seconds: f64 = value
+        .parse()
+        .map_err(|_| format!("{value} is not a number of seconds"))?;
+    if !seconds.is_finite() || seconds <= 0.0 {
+        return Err("the duration must be positive".to_string());
+    }
+    Ok(seconds)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The label follows the content type the station announced.
+    #[test]
+    fn the_codec_label_follows_the_content_type() {
+        assert_eq!(codec_label(Some("audio/mpeg")), "MP3");
+        assert_eq!(codec_label(Some("audio/aacp")), "AAC");
+        assert_eq!(codec_label(Some("application/ogg")), "Ogg");
+        assert_eq!(codec_label(None), "audio");
+    }
+
+    #[test]
+    fn a_duration_needs_a_positive_number() {
+        assert!(parse_seconds("3").is_ok());
+        assert!(parse_seconds("0").is_err());
+        assert!(parse_seconds("soon").is_err());
+    }
+
+    #[test]
+    fn one_address_and_one_duration_are_taken() {
+        let args = parse(
+            [
+                "https://example.test/stream",
+                "--seconds",
+                "2",
+                "--wav",
+                "out.wav",
+            ]
+            .into_iter()
+            .map(str::to_string),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(args.address, "https://example.test/stream");
+        assert_eq!(args.seconds, Some(2.0));
+        assert_eq!(args.wav.as_deref(), Some("out.wav"));
+    }
 }

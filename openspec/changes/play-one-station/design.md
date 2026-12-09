@@ -95,3 +95,14 @@ unreachable-address sentence contains the address.
 Because the risky parts are the parser and the framing, and both need tests that
 do not open a socket or a sound card. The module split is what lets `tests/` call
 the chain directly.
+
+## Review notes
+
+Untrusted data enters in two places. The address is handed to the HTTP client, not
+to a shell or a path, so a bad one fails as a request error. The station's title is
+text from the network printed to a terminal, so `TitleLine` drops control
+characters and caps the line at 200 characters; the headers cannot carry a control
+character because the client rejects them when it decodes the header as text. The
+WAV path is the listener's own argument, which is the point of the flag. No secret
+is read, written or printed. Load is one listener with a two-second audio queue,
+and nothing else grows.

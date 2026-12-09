@@ -27,6 +27,13 @@ confirmed yet.
   placeholder (2026-12-09, extracted while writing
   `tests/fixtures/radio-playlist.m3u8`). The binary file stays outside the
   repository.
+- CINEMIX Radio at `https://kathy.torontocast.com:1190/stream` answered 200 with
+  `audio/mpeg`, `icy-br: 128`, `icy-metaint: 32768`, and played for four seconds
+  on 2026-12-09. It is the station the manual check uses while SomaFM refuses
+  this machine.
+- The default output device is WASAPI at 48000 Hz stereo by default, and accepts
+  a 44100 Hz two-channel `f32` stream, which is what the player asks for
+  (2026-12-09, a cpal probe and a live three-second run).
 - SomaFM's ice streams answered 403 to this machine while `somafm.com` answered
   200 (2026-12-09, curl request to `ice6.somafm.com/groovesalad-128-mp3`). The
   SomaFM entries are reachable in principle, not reachable from here today.
