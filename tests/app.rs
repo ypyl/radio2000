@@ -108,7 +108,6 @@ fn next_wraps_and_previous_wraps_back() {
 }
 
 #[test]
-#[test]
 fn names_sort_without_regard_to_case() {
     let mut list = StationList::new(vec![
         Entry {
