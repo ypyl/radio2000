@@ -5,6 +5,10 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **SomaFM stations play.** The player named itself in a way that SomaFM refuses,
+  so the stations that matter most answered with an error. They now play, and a
+  test keeps the name out of the blocked shape.
+
 - **One station plays from the command line.** Give the app a station address and
   it plays it, showing the station's name, codec, bitrate and sample rate, and
   replacing the now-playing line as the station announces new tracks. It stops at
