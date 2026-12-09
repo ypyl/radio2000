@@ -654,7 +654,7 @@ and names the agent may assume: a value that is missing is a question for the
 human, not a guess.
 
 - Product slug: radio2000
-- Stack: Rust 2024 edition, single Windows x64 desktop binary. `symphonia` decodes, `cpal` writes to the sound device, `reqwest` streams, playlists are `.m3u8` files on disk. UI toolkit deferred to the first change that draws a window (ADR 0001).
+- Stack: Rust 2024 edition, single Windows x64 desktop binary. `symphonia` decodes, `cpal` writes to the sound device, `reqwest` streams, playlists are `.m3u8` files on disk. The window is built with `rune`, pinned to a dev revision with its patch set (ADR 0002).
 - Toolchain: Rust 1.100.0 stable, `x86_64-pc-windows-msvc` via rustup; cargo 1.100.0; rustfmt 1.11.0 and clippy 0.1.100 installed; `Cargo.lock` committed. Node 22.20+ is needed only for `scripts/gate.mjs`, not to build.
 - Trunk branch: master
 - Template: C:/Users/ypyl/projects/ai-first-template

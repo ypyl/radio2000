@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use radio2000::engine;
 use radio2000::sink::{CpalSink, Sink, WavSink};
 use radio2000::status::TitleLine;
-use radio2000::{Result, stream};
+use radio2000::{Result, app, playlist, stream};
 
 const USAGE: &str = "\
 radio2000: play one radio station
@@ -13,10 +13,11 @@ radio2000: play one radio station
 usage:
   radio2000 <address> [--seconds N] [--wav PATH]
 
-  <address>      the station's stream address
-  --seconds N    stop after N seconds; without it, play until the stream ends
-  --wav PATH     write what was decoded to a WAV file instead of playing it
-  -h, --help     show this text
+  <address>        the station's stream address
+  --seconds N      stop after N seconds; without it, play until the stream ends
+  --wav PATH       write what was decoded to a WAV file instead of playing it
+  --playlist PATH  open the window on a .m3u or .m3u8 playlist
+  -h, --help       show this text
 ";
 
 struct Args {
@@ -26,7 +27,20 @@ struct Args {
 }
 
 fn main() -> ExitCode {
-    match run() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(path) = playlist_arg(&args) {
+        return match playlist::load(&path) {
+            Ok(entries) => {
+                app::open(entries);
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                eprintln!("radio2000: {err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    match run(args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("radio2000: {err}");
@@ -35,8 +49,22 @@ fn main() -> ExitCode {
     }
 }
 
-fn run() -> Result<()> {
-    let args = match parse(std::env::args().skip(1)) {
+/// The playlist the window should open, from `--playlist PATH` or `--playlist=PATH`.
+fn playlist_arg(args: &[String]) -> Option<String> {
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        if arg == "--playlist" {
+            return rest.next().cloned();
+        }
+        if let Some(path) = arg.strip_prefix("--playlist=") {
+            return Some(path.to_string());
+        }
+    }
+    None
+}
+
+fn run(args: Vec<String>) -> Result<()> {
+    let args = match parse(args.into_iter()) {
         Ok(Some(args)) => args,
         Ok(None) => {
             print!("{USAGE}");

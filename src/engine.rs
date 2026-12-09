@@ -1,6 +1,7 @@
 //! The one loop: pull packets, decode them, feed the sink, stop when asked.
 
 use std::io::Read;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use symphonia::core::codecs::audio::AudioDecoderOptions;
 use symphonia::core::errors::Error as SymphoniaError;
@@ -40,6 +41,29 @@ pub fn play<R>(
     reader: R,
     sink: &mut dyn Sink,
     max_seconds: Option<f64>,
+    on_format: &mut dyn FnMut(StreamFormat),
+) -> Result<Report>
+where
+    R: Read + Send + Sync + 'static,
+{
+    play_until(
+        reader,
+        sink,
+        max_seconds,
+        &AtomicBool::new(false),
+        on_format,
+    )
+}
+
+/// Plays until the duration expires, the stream ends, or `stop` is set.
+///
+/// The stop flag is what lets the window move to another station without
+/// waiting for the current one to fail or finish.
+pub fn play_until<R>(
+    reader: R,
+    sink: &mut dyn Sink,
+    max_seconds: Option<f64>,
+    stop: &AtomicBool,
     on_format: &mut dyn FnMut(StreamFormat),
 ) -> Result<Report>
 where
@@ -88,6 +112,9 @@ where
     let mut frames = 0u64;
     let mut buffer: Vec<f32> = Vec::new();
     loop {
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
         if let Some(max) = max_seconds
             && frames as f64 >= max * f64::from(sample_rate)
         {

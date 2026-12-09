@@ -5,9 +5,13 @@
 //! test with a file or a byte slice, so the risky framing code needs neither a
 //! socket nor a sound card.
 
+pub mod app;
 pub mod engine;
 pub mod error;
 pub mod icy;
+pub mod list;
+pub mod player;
+pub mod playlist;
 pub mod sink;
 pub mod status;
 pub mod stream;

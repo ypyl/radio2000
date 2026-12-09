@@ -12,7 +12,17 @@ Reference screenshot: `docs/reference/foobar2000-radio-playlist.png`.
 
 ## How to run
 
-One station, for ten seconds:
+The window, on a playlist:
+
+```
+cargo run -- --playlist tests/fixtures/radio-playlist.m3u8
+```
+
+Select a station to play it, or use Previous and Next. Sorting is by the column
+header. The window renders without one too, which is how it is checked:
+`cargo run -- --playlist <file> --snap out.png`.
+
+One station, for ten seconds, on the command line:
 
 ```
 cargo run -- "https://kathy.torontocast.com:1190/stream" --seconds 10
@@ -30,8 +40,9 @@ are the commands the gate runs.
 
 ## Where to start
 
-M0 is done: the audio path works from the command line, and that was the risk.
-The next change is M1: load a playlist file and show the station table. The UI
+M0 is done and M1 is in place: a playlist opens in a window and the selected
+station plays. The next step is to carry the station's own metadata into the
+rows and reconnect when a stream drops. The UI
 framework is chosen against that running pipeline, not before it; see
 `adr/0001-rust-desktop-player.md`.
 
@@ -112,7 +123,7 @@ UI framework: undecided, tracked in `docs/decisions.md`.
 | Step | Deliverable | Proves |
 |---|---|---|
 | M0 (done) | one station address plays from the CLI, ICY metadata split from audio | the risky part: ICY demux, decode, audio out |
-| M1 | `.m3u8` load, table UI, click-to-play, next/prev, live `Now playing` | the UX shape |
+| M1 (done) | `.m3u8` load, table UI, click-to-play, next/prev, live `Now playing` | the UX shape |
 | M2 | status line, reconnect with backoff, stall detection | survives reality |
 | M3 | SomaFM import, radio-browser search, multiple playlists, favourites, persistence | daily driver |
 | M4 | tray, media keys, HLS fallback, stream recording | polish |
@@ -135,6 +146,6 @@ Expected size: 3k to 5k lines.
 
 ## Status
 
-M0 works: one station plays from the command line, the now-playing title follows
-the stream, and the stop rule is tested. No window, no playlist file yet. Next is
-M1.
+M1 works: a playlist opens in a window, selecting a station plays it, the
+playing row follows the station's title, and sorting and next/previous keep the
+selection. Reconnect and the station directory are next.
