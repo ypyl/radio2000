@@ -1,0 +1,71 @@
+//! The now-playing line.
+
+/// The last title the station announced.
+///
+/// A station sends an empty title when it has nothing new to say, so the line
+/// keeps what it had instead of printing a blank.
+#[derive(Debug, Default)]
+pub struct TitleLine {
+    current: Option<String>,
+}
+
+impl TitleLine {
+    /// Takes a raw title from the stream and returns the line to show, if it
+    /// changed.
+    pub fn update(&mut self, raw: &str) -> Option<&str> {
+        let title = printable(raw);
+        if title.is_empty() {
+            return None;
+        }
+        self.current = Some(title);
+        self.current.as_deref()
+    }
+
+    /// The title currently shown, if any.
+    pub fn current(&self) -> Option<&str> {
+        self.current.as_deref()
+    }
+}
+
+/// Keeps what a terminal can show: no control characters, and a bounded line.
+///
+/// A station's title is untrusted text from the network, and a raw escape
+/// sequence would rewrite the listener's screen.
+fn printable(raw: &str) -> String {
+    const LIMIT: usize = 200;
+    raw.chars()
+        .filter(|character| !character.is_control())
+        .take(LIMIT)
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_title_with_control_characters_is_cleaned() {
+        let mut line = TitleLine::default();
+        assert_eq!(
+            line.update("\u{7}Artist - Track\u{7}"),
+            Some("Artist - Track")
+        );
+    }
+
+    #[test]
+    fn a_control_only_title_keeps_the_previous_one() {
+        let mut line = TitleLine::default();
+        assert_eq!(line.update("first"), Some("first"));
+        assert_eq!(line.update("\u{7}\u{1b}"), None);
+        assert_eq!(line.current(), Some("first"));
+    }
+
+    #[test]
+    fn a_long_title_is_capped() {
+        let mut line = TitleLine::default();
+        let title = "x".repeat(500);
+        assert_eq!(line.update(&title).map(str::len), Some(200));
+    }
+}
