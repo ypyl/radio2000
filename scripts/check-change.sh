@@ -272,9 +272,12 @@ rm -f "$corpus" "$durable_all" "$durable_pairs" "$removed_reqs" "$removed_titles
 # --- deferred limits -------------------------------------------------------
 
 section "Shortcut markers"
+# Read source only. A compiled binary carries the word in its own strings (rune
+# does), and a marker in a .pdb is not a marker. ADR 0003.
 markers=$(grep -rn --exclude-dir=.git --exclude-dir=.tmp --exclude-dir=node_modules \
-  --exclude-dir=.agents --exclude-dir=scripts --exclude-dir=.githooks \
-  --exclude-dir=.github --exclude='*.md' 'shortcut:' . 2>/dev/null)
+  --exclude-dir=target --exclude-dir=.agents --exclude-dir=scripts \
+  --exclude-dir=.githooks --exclude-dir=.github --exclude='*.md' \
+  --binary-files=without-match 'shortcut:' . 2>/dev/null)
 if [[ -z "$markers" ]]; then
   ok "no shortcut markers"
 else
