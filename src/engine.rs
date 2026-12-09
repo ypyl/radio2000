@@ -99,7 +99,11 @@ where
             .clamp(1, u16::MAX as usize) as u16;
         let decoder = symphonia::default::get_codecs()
             .make_audio_decoder(params, &AudioDecoderOptions::default())
-            .map_err(|err| Error::Stream(format!("unsupported audio: {err}")))?;
+            .map_err(|err| {
+                Error::Stream(format!(
+                    "this build cannot play this stream's audio; it plays MP3 and AAC ({err})"
+                ))
+            })?;
         (track.id, sample_rate, channels, decoder)
     };
 

@@ -5,6 +5,10 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **AAC stations play.** The stations that serve AAC, including the low-rate
+  HE-AAC ones, played silence with a decoder message before. A stream in a codec
+  the app does not have now says so in one sentence.
+
 - **Next and Previous scroll to the station they start.** When the new station
   was further down the list, the window did not move to it, so the buttons looked
   like they did nothing.
