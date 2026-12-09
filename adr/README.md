@@ -10,6 +10,8 @@ the old one Superseded.
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-rust-desktop-player.md) | Rust desktop app for Windows, playlists on disk | Accepted |
+| [0002](0002-rune-ui.md) | Build the window with rune | Accepted |
+| [0003](0003-check-reads-source.md) | The invariant check reads source, not build output | Accepted |
 
 ## Adding a decision
 

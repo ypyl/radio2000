@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The playlist opens in a window.** Point the app at a `.m3u8` and it shows the
+  stations you keep there. Select one and it plays, with the now-playing title in
+  its row; Previous and Next move through the list, and the headers sort it. A
+  window without a screen renders to a PNG, which is how it is checked.
+
 - **SomaFM stations play.** The player named itself in a way that SomaFM refuses,
   so the stations that matter most answered with an error. They now play, and a
   test keeps the name out of the blocked shape.

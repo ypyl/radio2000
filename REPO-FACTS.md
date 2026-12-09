@@ -43,6 +43,17 @@ confirmed yet.
   32768, RadioBOSS 16000 (2026-12-09, response headers). The reader takes it from
   the header, so no constant in the code may assume one.
 
+## Environment
+
+- The window uses `rune` pinned to the git revision
+  `33af7c2290fb32f2d79b39f0db40615820032426`, with the nine `[patch.crates-io]`
+  entries at the same revision (2026-12-09, `cargo build` with no unused-patch
+  warning). A bump moves the pin and the patch list together.
+- The window renders without a screen:
+  `cargo run -- --playlist <file> --snap out.png --settle --size 1000x620`. On
+  this machine the first frame costs about 1.4 s of GPU init and 300 ms of CPU in
+  a debug build (2026-12-09).
+
 ## Generated files
 
 - `Cargo.lock` is written by cargo and committed on purpose: this is a binary,
