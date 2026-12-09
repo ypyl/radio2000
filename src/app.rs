@@ -1,7 +1,7 @@
 //! The window: a playlist, one selected station, and its now-playing line.
 
 use rune::tok::{self, type_};
-use rune::{App, AppHandle, AppSpec, Cx, El, col, el, row, text};
+use rune::{App, AppHandle, AppSpec, Cx, El, Tx, col, el, row, text};
 use rune_kit::{Cell, Kit, SortDir, Table, TableColumn, TableState};
 
 use crate::list::{SortBy, StationList, row_id};
@@ -36,9 +36,12 @@ impl AppState {
         Self::new(entries, None)
     }
 
-    fn step(&mut self, forward: bool) {
+    fn step(&mut self, forward: bool, tx: &mut Tx) {
         if let Some(entry) = self.list.step(forward) {
             self.play(entry);
+            // The next station can be outside the visible rows; bring it in, or
+            // the buttons look like they did nothing.
+            self.table.reveal(row_id(entry), tx);
         }
     }
 
@@ -203,8 +206,14 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 .child(text("radio2000").font(type_::TITLE).color(t.text))
                 .child(sub)
                 .child(el().grow(1.0))
-                .child(button("◀ Previous", "prev", t).on_press(|s: &mut AppState| s.step(false)))
-                .child(button("Next ▶", "next", t).on_press(|s: &mut AppState| s.step(true))),
+                .child(
+                    button("◀ Previous", "prev", t)
+                        .on_press(|s: &mut AppState, tx: &mut Tx| s.step(false, tx)),
+                )
+                .child(
+                    button("Next ▶", "next", t)
+                        .on_press(|s: &mut AppState, tx: &mut Tx| s.step(true, tx)),
+                ),
         )
         .child(table.grow(1.0).min_h(0.0))
         .child(text(status).font(type_::LABEL).color(t.text_secondary))
