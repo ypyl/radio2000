@@ -1,0 +1,70 @@
+#EXTM3U
+#
+# radio2000 test corpus: the live stations from the human's foobar2000 playlist
+# C:/Users/ypyl/mega/radio-playlist.fpl, extracted 2026-12-09.
+# The binary .fpl is not committed; this text is the extract, in the source order.
+#
+# Notes from a probe on 2026-12-09:
+# - 18 of the 26 are SomaFM. They answered 403 to this machine, so treat every
+#   entry as reachable-in-principle, not reachable-now.
+# - torontocast:1190 announces itself as CINEMIX Radio (icy-name), which is the
+#   name kept here, not the one the playlist row carried.
+# - radiojar and zeno.fm answer 302 to a per-request token, so the URL below is
+#   a starting point, not a stable address.
+# - 101.ru answered 404 on the probe and carries HE-AACv2 at 64 kbps, so it is
+#   the one entry that exercises the codec fallback.
+# - 185.64.76.49:8000/128 is a bare IP with an example.com homepage, kept as the
+#   awkward entry a parser must not special-case.
+#
+#EXTINF:-1,atr1e8aswa5tv (radiojar)
+http://n0d.radiojar.com/atr1e8aswa5tv?rj-ttl=5&rj-tok=AAABg3XlQ9MAnvMEvfBMI9zaFg
+#EXTINF:-1,CINEMIX Radio
+https://kathy.torontocast.com:1190/stream
+#EXTINF:-1,Dance FM
+http://stream.zeno.fm/cygwwun7a5zuv
+#EXTINF:-1,freeCodeCamp.org Code Radio
+https://coderadio-admin-v2.freecodecamp.org/listen/coderadio/radio.mp3
+#EXTINF:-1,Generation Dance Radio
+https://generationdance.lu/radio/8030/hd
+#EXTINF:-1,Groove Salad
+http://ice6.somafm.com/groovesalad-128-mp3
+#EXTINF:-1,Dance Wave!
+http://dancewave.online/dance.mp3
+#EXTINF:-1,101.ru personal station
+https://pub0102.101.ru:8443/stream/personal/aacp/64/261635
+#EXTINF:-1,RadioBOSS Stream
+http://185.64.76.49:8000/128
+#EXTINF:-1,Left Coast 70s
+https://ice4.somafm.com/seventies-128-mp3
+#EXTINF:-1,Deep Space One
+https://ice2.somafm.com/deepspaceone-128-mp3
+#EXTINF:-1,Drone Zone
+https://ice6.somafm.com/dronezone-256-mp3
+#EXTINF:-1,Space Station Soma
+https://ice6.somafm.com/spacestation-128-mp3
+#EXTINF:-1,DEF CON Radio
+https://ice6.somafm.com/defcon-256-mp3
+#EXTINF:-1,Thistle Radio
+https://ice2.somafm.com/thistle-128-mp3
+#EXTINF:-1,Folk Forward
+https://ice2.somafm.com/folkfwd-128-mp3
+#EXTINF:-1,The Trip
+https://ice6.somafm.com/thetrip-128-mp3
+#EXTINF:-1,Fluid
+https://ice6.somafm.com/fluid-128-mp3
+#EXTINF:-1,Suburbs of Goa
+https://ice6.somafm.com/suburbsofgoa-128-mp3
+#EXTINF:-1,Reggae
+https://ice6.somafm.com/reggae-128-mp3
+#EXTINF:-1,Illinois Street Lounge
+https://ice2.somafm.com/illstreet-128-mp3
+#EXTINF:-1,Mission Control
+https://ice2.somafm.com/missioncontrol-128-mp3
+#EXTINF:-1,Chillits
+https://ice2.somafm.com/chillits-128-mp3
+#EXTINF:-1,Metal Detector
+https://ice2.somafm.com/metal-128-mp3
+#EXTINF:-1,BAGeL Radio
+https://ice6.somafm.com/brfm-128-mp3
+#EXTINF:-1,Boot Liquor
+https://ice6.somafm.com/bootliquor-128-mp3
