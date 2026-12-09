@@ -5,6 +5,10 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The station names are readable.** They were drawn too light against the
+  window's background. The row that is playing now also stays the row that looks
+  selected after Next or Previous.
+
 - **The playlist opens in a window.** Point the app at a `.m3u8` and it shows the
   stations you keep there. Select one and it plays, with the now-playing title in
   its row; Previous and Next move through the list, and the headers sort it. A

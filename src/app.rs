@@ -48,6 +48,9 @@ impl AppState {
             return;
         };
         self.list.play(entry, None);
+        // The table keeps its own highlight; point it at the station that is
+        // playing, so Next and Previous do not leave it on an older row.
+        self.table.select(row_id(entry));
         self.status = None;
 
         let Some(handle) = self.handle.clone() else {
@@ -98,6 +101,11 @@ impl AppState {
     pub fn list(&self) -> &StationList {
         &self.list
     }
+
+    /// The id the table shows as selected, for tests.
+    pub fn table_selection(&self) -> Option<String> {
+        self.table.selected().next().map(str::to_string)
+    }
 }
 
 fn button(label: &str, key: &str, t: tok::Theme) -> El {
@@ -138,15 +146,14 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     .column(TableColumn::new("now", "Now playing").flex(3.0).min(200.0))
     .column(TableColumn::new("codec", "Codec").width(84.0))
     .column(TableColumn::new("kbps", "Bitrate").width(84.0))
-    .cell(|s: &AppState, row: usize, column: &str| {
+    .cell(move |s: &AppState, row: usize, column: &str| {
         let playing = s.list.is_playing(row);
         match column {
             "playing" => Cell::text(if playing { "▶" } else { "" }),
             "station" => match s.list.entry_at(row) {
-                Some(entry) => Cell::el(
-                    el().key(row_id(entry))
-                        .child(text(s.list.title_at(row).unwrap_or_default())),
-                ),
+                Some(entry) => Cell::el(el().key(row_id(entry)).child(
+                    text(s.list.title_at(row).unwrap_or_default()).color(tok::theme(dark).text),
+                )),
                 None => Cell::text(""),
             },
             "address" => Cell::text(s.list.address_at(row).unwrap_or_default()).muted(),
