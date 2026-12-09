@@ -5,6 +5,9 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **Station names sort the way they read.** Sorting by Station put uppercase
+  names first regardless of their letters, so `Chillits` came after `CINEMIX`.
+
 - **AAC stations play.** The stations that serve AAC, including the low-rate
   HE-AAC ones, played silence with a decoder message before. A stream in a codec
   the app does not have now says so in one sentence.
