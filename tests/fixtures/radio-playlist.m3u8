@@ -5,8 +5,9 @@
 # The binary .fpl is not committed; this text is the extract, in the source order.
 #
 # Notes from a probe on 2026-12-09:
-# - 18 of the 26 are SomaFM. They answered 403 to this machine, so treat every
-#   entry as reachable-in-principle, not reachable-now.
+# - 18 of the 26 are SomaFM. They answered 403 only to a user agent with `radio`
+#   followed by a digit, which the player used to send; with `radio-2000/0.0.0`
+#   they answer 200. Probed 2026-12-09.
 # - torontocast:1190 announces itself as CINEMIX Radio (icy-name), which is the
 #   name kept here, not the one the playlist row carried.
 # - radiojar and zeno.fm answer 302 to a per-request token, so the URL below is

@@ -34,9 +34,14 @@ confirmed yet.
 - The default output device is WASAPI at 48000 Hz stereo by default, and accepts
   a 44100 Hz two-channel `f32` stream, which is what the player asks for
   (2026-12-09, a cpal probe and a live three-second run).
-- SomaFM's ice streams answered 403 to this machine while `somafm.com` answered
-  200 (2026-12-09, curl request to `ice6.somafm.com/groovesalad-128-mp3`). The
-  SomaFM entries are reachable in principle, not reachable from here today.
+- SomaFM answers 403 to a user agent with `radio` immediately followed by a
+  digit: `radio2000`, `myradio2000`, `radio2001` and `radio2000x` were refused,
+  while `radio-2000/0.0.0`, `foobar2000/2.26.3`, `VLC/3.0.21` and an empty one
+  answered 200 (2026-12-09, ten user agents against
+  `ice6.somafm.com/groovesalad-128-mp3`). The player sends `radio-2000/<version>`.
+- `icy-metaint` differs per station: SomaFM Groove Salad sends 45000, CINEMIX
+  32768, RadioBOSS 16000 (2026-12-09, response headers). The reader takes it from
+  the header, so no constant in the code may assume one.
 
 ## Generated files
 

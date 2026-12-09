@@ -19,13 +19,21 @@ pub struct Station {
     pub content_type: Option<String>,
 }
 
+/// How the request names itself.
+///
+/// The hyphen is not decoration. SomaFM answers 403 to a user agent with `radio`
+/// followed by a digit, so `radio2000/0.0.0` is refused while `radio-2000/0.0.0`
+/// is served (2026-12-09, nine user agents probed against
+/// `ice6.somafm.com/groovesalad-128-mp3`). The test below keeps it that way.
+pub const USER_AGENT: &str = concat!("radio-2000/", env!("CARGO_PKG_VERSION"));
+
 /// Opens a station address and asks for its metadata.
 ///
 /// The `User-Agent` matters: some directories and stations refuse a request that
 /// does not name itself.
 pub fn open(url: &str, on_title: impl FnMut(&str) + Send + 'static) -> Result<Station> {
     let client = reqwest::blocking::Client::builder()
-        .user_agent(concat!("radio2000/", env!("CARGO_PKG_VERSION")))
+        .user_agent(USER_AGENT)
         .build()
         .map_err(|err| Error::Http(format!("{url}: {err}")))?;
     let response = client
@@ -64,4 +72,30 @@ pub fn open(url: &str, on_title: impl FnMut(&str) + Send + 'static) -> Result<St
         genre,
         content_type,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The blocked shape: `radio` immediately followed by a digit.
+    fn blocked(agent: &str) -> bool {
+        let bytes = agent.as_bytes();
+        bytes
+            .windows(6)
+            .any(|window| window[..5].eq_ignore_ascii_case(b"radio") && window[5].is_ascii_digit())
+    }
+
+    #[test]
+    fn the_user_agent_is_not_the_blocked_shape() {
+        assert!(
+            !blocked(USER_AGENT),
+            "{USER_AGENT} is the shape SomaFM refuses"
+        );
+        assert!(USER_AGENT.starts_with("radio-2000/"), "{USER_AGENT}");
+        assert!(
+            blocked("radio2000/0.0.0"),
+            "the guard must catch the old name"
+        );
+    }
 }
