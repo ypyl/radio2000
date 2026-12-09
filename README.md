@@ -1,0 +1,107 @@
+# radio2000
+
+A radio-stream player for Windows that keeps the parts of foobar2000 that matter for
+listening to live streams, and drops everything else.
+
+Not a port. foobar2000 is closed-source C++ licensed "all rights reserved", so there is
+nothing to migrate. This is a new app whose *information architecture* is copied: a
+playlist-centric list of stations, columns you can sort, live per-row metadata,
+keyboard-first transport, small footprint, no account, no telemetry.
+
+Reference screenshot: `docs/reference/foobar2000-radio-playlist.png`.
+
+## Why this shape
+
+The original workflow is a playlist of stream URLs, mostly SomaFM, with a transport bar,
+a volume slider and a status line. In foobar2000 the `Artist/album`, `Track no` and
+`Duration` columns are permanently empty for streams, and the seek slider has nothing to
+seek. Those are the seams the redesign lives in.
+
+| foobar2000 column | Here | Note |
+|---|---|---|
+| `#` | `#` | |
+| `Playing` | `Playing` | marker on the active row |
+| `Artist/album` | `Genre` | station metadata |
+| `Track no` | `Codec` | MP3 / AAC / Opus |
+| `Title / track artist` | `Station` + `Now playing` | `Now playing` streams live from ICY |
+| `Duration` | `Bitrate` | kbps, parsed from the stream |
+| seek slider | buffer / latency meter | live streams cannot seek |
+
+Status line keeps the foobar2000 idiom: `MP3 | 128 kbps | 44100 Hz | stereo | 01:04:11`
+(elapsed listening time, not track time).
+
+## Scope
+
+Keep:
+
+- playlist files as the organising unit, several playlists open at once
+- sortable, configurable columns, live updates in `Now playing`
+- keyboard-first transport, media keys, tray
+- small binary, no installer ceremony, no telemetry
+
+Drop:
+
+- library database and scanner, tag editor, Properties dialog
+- ripper, converter, File Operations, Encoder Pack
+- ReplayGain (streams carry no gain tags), gapless engine
+- full codec matrix: MP3, AAC/ADTS, Vorbis, Opus, FLAC-in-ogg only
+- Layout Editing Mode and the theming engine: one good layout, not an UI toolkit
+- component DLL model; replaced by a `StationSource` trait plus cargo features
+- CD audio, Explorer integration, UPnP output (possible later extra)
+
+## Architecture
+
+```
+src/
+  main.rs            app shell, single instance, tray, media keys
+  ui/                transport bar, playlist table, status line
+  net/
+    fetch.rs         reqwest + rustls, redirects, User-Agent (radio-browser requires one)
+    icy.rs           ICY demuxer: reads icy-metaint, splits audio from metadata blocks,
+                     surfaces StreamTitle
+    playlist.rs      M3U/M3U8, PLS, XSPF, ASX; detects HLS manifests vs plain m3u8 lists
+    hls.rs           m3u8-rs + segment fetch, or ffmpeg fallback
+  audio/
+    decoder.rs       symphonia: mp3, aac/adts, vorbis, opus, flac
+    output.rs        cpal + ring buffer, volume, soft limiter
+    engine.rs        Idle -> Resolving -> Buffering -> Playing -> Stalled
+  stations/
+    somafm.rs        channels.json import
+    radiobrowser.rs  radio-browser.info REST, no key
+    store.rs         .m3u8 on disk (foobar2000/VLC compatible) + history
+```
+
+Crates: `reqwest` (stream, rustls), `symphonia`, `cpal`, `ringbuf`, `m3u8-rs`, `serde`,
+`rusqlite` or plain JSON, `windows`, `tracing`.
+
+UI framework: undecided, tracked in `docs/decisions.md`.
+
+## Milestones
+
+| Step | Deliverable | Proves |
+|---|---|---|
+| M0 | `cpal` + `reqwest` + `symphonia` plays one hard-coded SomaFM URL, CLI only | the risky part: ICY demux, decode, audio out |
+| M1 | `.m3u8` load, table UI, click-to-play, next/prev, live `Now playing` | the UX shape |
+| M2 | status line, reconnect with backoff, stall detection | survives reality |
+| M3 | SomaFM import, radio-browser search, multiple playlists, favourites, persistence | daily driver |
+| M4 | tray, media keys, HLS fallback, stream recording | polish |
+
+Expected size: 3k to 5k lines.
+
+## Known hazards
+
+- **ICY breaks naive pipelines.** The body interleaves `icy-metaint` audio bytes with
+  length-prefixed metadata. Feed that to symphonia directly and it desyncs on the first
+  metadata update. Demux first. `reqwest` passes `icy-metaint` through as a header.
+- **`.m3u8` is ambiguous.** A station list and an HLS manifest look alike. Sniff for
+  `#EXT-X-STREAM-INF` and segment URLs, or you will "play" two seconds and report success.
+- **Reconnect is a feature.** Stations drop at random. Exponential backoff, a retry cap,
+  and a `stalled` row state.
+- **HE-AAC/SBR support in symphonia is patchy.** Test the real SomaFM variants
+  (`mp3-128`, `aac-64`, `aacp-64`) before promising them; keep an ffmpeg decode fallback
+  behind a feature flag.
+- **Playlist persistence as plain `.m3u8`** so the app and foobar2000 share files.
+
+## Status
+
+Empty. Nothing built yet.
