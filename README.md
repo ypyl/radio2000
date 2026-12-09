@@ -113,7 +113,7 @@ src/
     store.rs         .m3u8 on disk (foobar2000/VLC compatible) + history
 ```
 
-Crates: `reqwest` (stream, rustls), `symphonia`, `cpal`, `ringbuf`, `m3u8-rs`, `serde`,
+Crates: `reqwest` (stream, rustls), `symphonia` (mp3, aac), `cpal`, `ringbuf`, `m3u8-rs`, `serde`,
 `rusqlite` or plain JSON, `windows`, `tracing`.
 
 UI framework: undecided, tracked in `docs/decisions.md`.

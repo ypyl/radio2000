@@ -39,6 +39,11 @@ confirmed yet.
   while `radio-2000/0.0.0`, `foobar2000/2.26.3`, `VLC/3.0.21` and an empty one
   answered 200 (2026-12-09, ten user agents against
   `ice6.somafm.com/groovesalad-128-mp3`). The player sends `radio-2000/<version>`.
+- AAC decode works with symphonia's `aac` feature (2026-12-09): Dance FM at
+  `stream.zeno.fm/cygwwun7a5zuv` decodes as AAC-LC 44100 Hz stereo for six
+  seconds, and 101.ru at `pub0102.101.ru:8443/stream/personal/aacp/64/261635`
+  decodes as HE-AAC at 22050 Hz mono. The Opus fixture is refused with the
+  sentence that names MP3 and AAC.
 - `icy-metaint` differs per station: SomaFM Groove Salad sends 45000, CINEMIX
   32768, RadioBOSS 16000 (2026-12-09, response headers). The reader takes it from
   the header, so no constant in the code may assume one.
