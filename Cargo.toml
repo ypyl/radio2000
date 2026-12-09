@@ -1,0 +1,9 @@
+[package]
+name = "radio2000"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+description = "A radio-stream player for Windows."
+publish = false
+
+[dependencies]

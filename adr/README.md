@@ -9,7 +9,7 @@ the old one Superseded.
 
 | ADR | Title | Status |
 |---|---|---|
-| [0001](0001-rust-desktop-player.md) | Rust desktop app for Windows, playlists on disk | Proposed |
+| [0001](0001-rust-desktop-player.md) | Rust desktop app for Windows, playlists on disk | Accepted |
 
 ## Adding a decision
 
