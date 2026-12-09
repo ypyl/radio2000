@@ -179,9 +179,14 @@ impl StationList {
                 self.order.sort_by(|a, b| {
                     let left = &self.entries[*a];
                     let right = &self.entries[*b];
+                    // Case-insensitive, so "Chillits" sits before "CINEMIX" and
+                    // "BAGeL Radio" beside the other B names.
                     let order = match by {
-                        SortBy::Title => left.title.cmp(&right.title),
-                        _ => left.address.cmp(&right.address),
+                        SortBy::Title => left.title.to_lowercase().cmp(&right.title.to_lowercase()),
+                        _ => left
+                            .address
+                            .to_lowercase()
+                            .cmp(&right.address.to_lowercase()),
                     };
                     if descending { order.reverse() } else { order }
                 });

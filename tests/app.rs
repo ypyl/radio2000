@@ -108,6 +108,30 @@ fn next_wraps_and_previous_wraps_back() {
 }
 
 #[test]
+#[test]
+fn names_sort_without_regard_to_case() {
+    let mut list = StationList::new(vec![
+        Entry {
+            title: "CINEMIX Radio".into(),
+            address: "https://example.test/a".into(),
+        },
+        Entry {
+            title: "BAGeL Radio".into(),
+            address: "https://example.test/b".into(),
+        },
+        Entry {
+            title: "Chillits".into(),
+            address: "https://example.test/c".into(),
+        },
+    ]);
+    list.sort(SortBy::Title, false);
+    assert_eq!(
+        titles(&list),
+        vec!["BAGeL Radio", "Chillits", "CINEMIX Radio"]
+    );
+}
+
+#[test]
 fn selecting_by_row_id_finds_the_station() {
     let mut list = three();
     let index = list.select_id("row-2").expect("row-2 exists");
