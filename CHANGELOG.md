@@ -5,6 +5,10 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **Next and Previous scroll to the station they start.** When the new station
+  was further down the list, the window did not move to it, so the buttons looked
+  like they did nothing.
+
 - **The station names are readable.** They were drawn too light against the
   window's background. The row that is playing now also stays the row that looks
   selected after Next or Previous.
