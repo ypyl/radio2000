@@ -1,0 +1,69 @@
+# station-list Specification
+
+## Purpose
+
+TBD - created by archiving change station-table. Update Purpose after archive.
+
+## Requirements
+
+### Requirement: The window lists the stations of a playlist
+
+The app SHALL open a playlist file given on the command line and SHALL show its
+stations in the order the file lists them. A line the app cannot read SHALL be
+skipped without losing the rest of the playlist.
+
+#### Scenario: a playlist's stations are listed in its order
+- **WHEN** the app opens a playlist that names three stations
+- **THEN** the window lists those three stations in the same order
+
+#### Scenario: a broken line is skipped, not fatal
+- **WHEN** a playlist holds one line that is not a station
+- **THEN** the other stations are listed
+- **AND** the window still opens
+
+### Requirement: One station is selected, and selecting it plays it
+
+The app SHALL keep exactly one station selected at a time, SHALL start that
+station when the listener selects it, and SHALL mark the playing station in the
+list.
+
+#### Scenario: selecting a station starts it
+- **WHEN** the listener selects a station
+- **THEN** that station's audio plays
+- **AND** the row shows the playing mark
+
+#### Scenario: the playing mark moves
+- **WHEN** the listener selects another station
+- **THEN** the mark leaves the first row
+- **AND** appears on the new one
+
+### Requirement: The playing row shows what the station announces
+
+The app SHALL show the playing station's now-playing title in its row, replacing
+it as the station reports new titles, and SHALL keep the last title when an
+update carries none.
+
+#### Scenario: the playing row follows the station
+- **WHEN** the playing station announces a new title
+- **THEN** its row shows the new title
+- **AND** the rows that are not playing do not change
+
+### Requirement: The list sorts by a column
+
+The app SHALL sort the list by station name or by the station's address when the
+listener asks, and SHALL keep the selection on the same station after sorting.
+
+#### Scenario: sorting reorders the list
+- **WHEN** the listener sorts by station name
+- **THEN** the rows appear in that order
+- **AND** the selected station is still the same station
+
+### Requirement: The listener moves between stations
+
+The app SHALL start the next or the previous station in the current list order
+when asked, and SHALL wrap at the ends.
+
+#### Scenario: next starts the following station
+- **WHEN** the listener asks for the next station
+- **THEN** the station after the current one plays
+- **AND** at the end of the list the first one plays
