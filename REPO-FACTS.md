@@ -15,12 +15,24 @@ Rules:
 
 ## Commands
 
-Nothing confirmed yet.
+The four build commands live in `AGENTS.md` Project facts. Nothing else is
+confirmed yet.
 
 ## Environment
 
-Nothing confirmed yet.
+- Rust is stable 1.100.0 on `x86_64-pc-windows-msvc`, with rustfmt 1.11.0 and
+  clippy 0.1.100 installed (2026-12-09, `rustc --version`, `cargo --version`).
+- The test corpus `C:/Users/ypyl/mega/radio-playlist.fpl` holds 26 unique stream
+  URLs, 18 of them SomaFM, plus 13 station homepages and an `example.com`
+  placeholder (2026-12-09, extracted while writing
+  `tests/fixtures/radio-playlist.m3u8`). The binary file stays outside the
+  repository.
+- SomaFM's ice streams answered 403 to this machine while `somafm.com` answered
+  200 (2026-12-09, curl request to `ice6.somafm.com/groovesalad-128-mp3`). The
+  SomaFM entries are reachable in principle, not reachable from here today.
 
 ## Generated files
 
-Nothing confirmed yet.
+- `Cargo.lock` is written by cargo and committed on purpose: this is a binary,
+  so the lock is the build record.
+- `/target/` is build output and is ignored.

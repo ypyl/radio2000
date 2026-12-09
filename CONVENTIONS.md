@@ -6,23 +6,36 @@ with no trigger is ignored. The ownership rule and how to add one are in
 
 ## Formatting and naming
 
-None yet.
+`rustfmt` with its default settings, and `cargo fmt --check` is part of the gate.
+Modules and files are `snake_case`, types are `UpperCamelCase`, and the crate is
+`radio2000` in both cargo and code.
 
 ## Error handling and logging
 
-None yet.
+A network or decode failure returns an error value, and the binary edge turns it
+into one sentence a listener can act on, never a panic or a debug dump.
+Log through one logger chosen at startup; anything printed for a user goes
+through the CLI or the status line, so a test can read it.
 
 ## Testing
 
-None yet.
+Unit tests live beside the module they prove, integration tests in `tests/`, and
+a spec scenario title is the test name that carries it.
+Anything that parses bytes (ICY metadata, playlist formats, HLS detection) ships
+a trimmed fixture under `tests/fixtures/`, never a captured full stream.
 
 ## Dependencies
 
-None yet.
+`Cargo.lock` is committed, because this is a binary and the lock is its build
+record.
+Nothing enters `Cargo.toml` without an L2 change that names what it replaces,
+and std or an existing crate comes first.
 
 ## Repository
 
-Ignore build output by a path anchored at the repository root: `/dist/`, never
-`dist/`. An unanchored pattern also matches a directory of that name deeper in
+Ignore build output by a path anchored at the repository root: `/target/`, never
+`target/`. An unanchored pattern also matches a directory of that name deeper in
 the tree, so a build can drop files a page loads and still succeed on the machine
 that already has them.
+Scratch files, captures and gate pages live in `.tmp/`; runtime data such as
+playlists and history belongs in the user's profile, never in the repository.

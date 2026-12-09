@@ -12,8 +12,11 @@ alone.
 
 ## What this is
 
-<One paragraph. What the product does, who it is for, and what it explicitly is
-not.>
+A radio-stream player for Windows that keeps the part of foobar2000 that matters
+for live streams: a playlist of stations, sortable columns, live per-row
+metadata, keyboard-first transport, and a small binary with no account and no
+telemetry. It is not a port of foobar2000, and it is not a music library: no
+tagging, ripping, converting or scanning.
 
 ## Skills
 
@@ -650,19 +653,19 @@ Fill this in the first change, then keep it true. These are the only commands
 and names the agent may assume: a value that is missing is a question for the
 human, not a guess.
 
-- Product slug:
-- Stack:
-- Toolchain:
-- Trunk branch:
+- Product slug: radio2000
+- Stack: Rust 2024 edition, single Windows x64 desktop binary. `symphonia` decodes, `cpal` writes to the sound device, `reqwest` streams, playlists are `.m3u8` files on disk. UI toolkit deferred to the first change that draws a window (ADR 0001).
+- Toolchain: Rust 1.100.0 stable, `x86_64-pc-windows-msvc` via rustup; cargo 1.100.0; rustfmt 1.11.0 and clippy 0.1.100 installed; `Cargo.lock` committed. Node 22.20+ is needed only for `scripts/gate.mjs`, not to build.
+- Trunk branch: master
 - Template: C:/Users/ypyl/projects/ai-first-template
 - Template revision: c2d6762cb9b0f9a4211a2da8523a638c6a698830
 - Template copied: 2026-12-09
-- Lint:
-- Build:
-- Test:
-- Run:
-- Secrets:
-- Environments:
+- Lint: cargo fmt --check && cargo clippy --all-targets -- -D warnings
+- Build: cargo build
+- Test: cargo test
+- Run: cargo run
+- Secrets: none. No station source needs a key; radio-browser.info wants only a User-Agent. No `.env` exists, and `.env*` is ignored.
+- Environments: local Windows workstation only. No server, no cloud, no remote. Runtime data (playlists, history) belongs in the user's profile, never in the repository.
 - OpenSpec CLI: 2.3.0 (the only external tool; check `openspec --version`)
 - Versions: git tags `<product>-v<semver>`, cut at release. No version file.
 

@@ -10,6 +10,30 @@ keyboard-first transport, small footprint, no account, no telemetry.
 
 Reference screenshot: `docs/reference/foobar2000-radio-playlist.png`.
 
+## How to run
+
+Nothing plays audio yet. The scaffold builds and prints its version:
+
+```
+cargo run
+```
+
+`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`
+are the commands the gate runs.
+
+## Where to start
+
+The first change is the audio path (M0 in the milestones below): one hard-coded
+station URL, ICY demuxed, decoded, played through the sound device, no UI. That
+is where the risk is. The UI framework is chosen after it runs, not before; see
+`adr/0001-rust-desktop-player.md`.
+
+The test corpus is `tests/fixtures/radio-playlist.m3u8`: 26 live stations
+extracted from the foobar2000 playlist this app replaces, in the original order.
+Its header records what each entry proved when probed, including the ones that
+were unreachable that day. The binary `.fpl` stays outside the repository, and
+the app does not read it yet.
+
 ## Why this shape
 
 The original workflow is a playlist of stream URLs, mostly SomaFM, with a transport bar,
@@ -104,4 +128,5 @@ Expected size: 3k to 5k lines.
 
 ## Status
 
-Empty. Nothing built yet.
+Bootstrapped: the stack is recorded in `adr/0001-rust-desktop-player.md`, the
+scaffold builds, and the gate runs. No audio and no window yet. Next is M0.
