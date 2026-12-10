@@ -5,8 +5,9 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
-- **The app has an icon.** A blue tile with a broadcast mark shows in the window's
-  title bar, on the taskbar and in Alt+Tab, instead of the toolkit's default.
+- **The app has an icon.** A broadcast mark on the window's own background shows
+  in the title bar, on the taskbar and in Alt+Tab, instead of the toolkit's
+  default.
 
 - **The list stops leaving a hover trail.** Sweeping the pointer down the
   stations used to leave two or three rows tinted at once while their fade

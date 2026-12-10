@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Draws the app icon: a blue rounded tile with a broadcast dot and two arcs.
+"""Draws the app icon: a rounded tile in the app's own background, with a
+broadcast dot and two arcs in the app's accent blue.
+
+The colours are the window's, taken from the theme the window draws itself in:
+`rune::tok::theme(false).bg` is oklch(0.958 0.004 265), which is #F0F1F4, and
+the mark is the accent the list selects a row with. A light tile also reads on a
+dark taskbar, where a dark tile would disappear.
 
 The shapes are drawn at 1024 px and scaled down, so every size has the same
 proportions. Run it after changing a colour or a radius:
@@ -15,8 +21,10 @@ from PIL import Image, ImageDraw
 
 SIZE = 1024  # the master; every output is a scaled copy of this
 RADIUS = 224
-TOP = (47, 111, 235)
-BOTTOM = (23, 74, 160)
+# The window's background (#F0F1F4), a touch lighter at the top for depth.
+TOP = (243, 244, 247)
+BOTTOM = (232, 234, 240)
+MARK = (47, 111, 235)
 DOT = 0.115  # of the master's width, the radius of the broadcast dot
 ARCS = (0.30, 0.52)  # radii of the two arcs
 STROKE = 0.135
@@ -40,14 +48,14 @@ def master() -> Image.Image:
     pen = ImageDraw.Draw(image)
     cx, cy = 0.30 * SIZE, 0.68 * SIZE
     dot = DOT * SIZE
-    pen.ellipse((cx - dot, cy - dot, cx + dot, cy + dot), fill="white")
+    pen.ellipse((cx - dot, cy - dot, cx + dot, cy + dot), fill=MARK)
     for radius in ARCS:
         r = radius * SIZE
         pen.arc(
             (cx - r, cy - r, cx + r, cy + r),
             start=-SPAN,
             end=SPAN,
-            fill="white",
+            fill=MARK,
             width=round(STROKE * SIZE),
         )
     return image

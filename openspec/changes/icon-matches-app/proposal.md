@@ -44,3 +44,11 @@ looks like the app is the listener's judgement, so this is L1 with
 3. **Does anything outside depend on it.** Nothing.
 
 Level **L1**, `x-level: L1`, `skip_specs: true`, one gate on this proposal.
+
+## Approval
+
+- Gate: L1 whole change
+- Approved by: Yauhen Pyl
+- Approved at: 2026-12-10
+- Artifact: openspec/changes/icon-matches-app/proposal.md sha256:294d36a977bd67a04292494756f2d4434ba63398c7baf1518a65c373938ac859
+- Words: "(none)"
