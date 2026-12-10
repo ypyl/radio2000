@@ -20,12 +20,16 @@ cargo run -- --playlist tests/fixtures/radio-playlist.m3u8
 
 Select a station to play it, or use Previous and Next. Sorting is by the column
 header. The line under the list names the playing station's codec, bitrate,
-sample rate and channel layout, then how long it has been playing. A station
-that drops is started again after a second, then with a longer wait each time,
-up to five attempts; the line says `reconnecting in 4s (attempt 3)` while it
-waits. The window's layout and its text are checked without a screen: the tests
-render a frame and read the rows and the labels out of it, so `cargo test` covers
-the window.
+sample rate and channel layout, then how long it has been playing.
+
+A station that drops is started again after a second, then with a longer wait
+each time, up to five attempts; the line says `reconnecting in 4s (attempt 3)`
+while it waits. A station that keeps its connection open and sends nothing for
+ten seconds counts as dropped, so dead air becomes a retry instead of silence.
+
+The window's layout and its text are checked without a screen: the tests render
+a frame and read the rows and the labels out of it, so `cargo test` covers the
+window.
 
 One station, for ten seconds, on the command line:
 
@@ -45,12 +49,10 @@ are the commands the gate runs.
 
 ## Where to start
 
-M0 and M1 are in place, and so are the status line and the reconnect of M2: a
-playlist opens in a window, the selected station plays, the rows carry the
-station's own titles, the window says what is playing, and a stream that drops
-is started again. The next step is the last piece of M2, stall detection: a
-stream that keeps its socket open but stops sending audio, which no error
-reports today. After that, M3: importing SomaFM's channels, searching
+M0, M1 and M2 are in place: a playlist opens in a window, the selected station
+plays, the rows carry the station's own titles, the window says what is
+playing, a stream that drops is started again, and a stream that goes silent is
+treated as dropped. The next step is M3: importing SomaFM's channels, searching
 radio-browser.info, several playlists open at once, and a favourites list that
 survives a restart. The UI framework was chosen against the running pipeline,
 not before it; see `adr/0001-rust-desktop-player.md`.

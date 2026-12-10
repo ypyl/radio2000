@@ -128,13 +128,13 @@ impl Player {
                 };
 
                 let mut sink = CpalSink::new();
-                let report =
-                    engine::play_until(station.reader, &mut sink, None, &stop, &mut on_progress);
-                match report {
-                    // A live station has no end: the socket closing is a drop.
-                    Ok(_) => retry::Attempt::Dropped("the stream ended".to_string()),
-                    Err(err) => retry::Attempt::Dropped(err.to_string()),
-                }
+                attempt(engine::play_until(
+                    station.reader,
+                    &mut sink,
+                    None,
+                    &stop,
+                    &mut on_progress,
+                ))
             };
 
             let waiting_events = Arc::clone(&events);
@@ -182,6 +182,17 @@ impl Player {
     }
 }
 
+/// Reads one finished connection as a retry decision.
+///
+/// A live station has no end, so both arms are a drop: the stream ended, or it
+/// stopped because the socket closed or went silent.
+fn attempt(report: crate::Result<engine::Report>) -> retry::Attempt {
+    match report {
+        Ok(_) => retry::Attempt::Dropped("the stream ended".to_string()),
+        Err(err) => retry::Attempt::Dropped(err.to_string()),
+    }
+}
+
 /// Turns `content-type` into the label a listener recognises.
 pub fn codec_label(content_type: Option<&str>) -> Option<String> {
     let value = content_type?.to_ascii_lowercase();
@@ -200,6 +211,21 @@ pub fn codec_label(content_type: Option<&str>) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Scenario: a silent stream is started again.
+    #[test]
+    fn a_silent_stream_is_started_again() {
+        // What a silent stream comes back as: the read limit expired, and the
+        // decoder wrapped the I/O error in a stream error.
+        let report = Err(crate::Error::Stream(
+            "the stream stopped: operation timed out".to_string(),
+        ));
+        let decision = attempt(report);
+        assert!(
+            matches!(&decision, retry::Attempt::Dropped(reason) if reason.contains("timed out")),
+            "{decision:?} is not a retry"
+        );
+    }
 
     #[test]
     fn the_codec_label_follows_the_content_type() {

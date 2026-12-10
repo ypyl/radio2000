@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **A silent station is noticed.** If a station keeps the connection open and
+  stops sending sound, the app waits ten seconds and then treats it as dropped:
+  the line says it is reconnecting, and the station is started again. Before,
+  the wait was thirty seconds and the line named a socket timeout.
+
 - **A station that drops starts again.** If the stream you are listening to
   stops, the app tries the station again, waiting a second and then longer each
   time, up to five attempts. The line under the list says

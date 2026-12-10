@@ -1,9 +1,18 @@
 //! Opening a station address and reading what it says about itself.
 
+use std::time::Duration;
+
 use reqwest::blocking::Response;
 
 use crate::error::{Error, Result};
 use crate::icy::IcyReader;
+
+/// How long a station may send nothing before the listen is treated as dropped.
+///
+/// A radio stream sends a little audio many times a second, so silence is not
+/// buffering. The client applies this to each read, not to the whole request:
+/// a whole-request limit would cut a listen short after ten seconds.
+pub const SILENCE: Duration = Duration::from_secs(10);
 
 /// An open station: its audio, and the headers it answered with.
 pub struct Station {
@@ -32,8 +41,21 @@ pub const USER_AGENT: &str = concat!("radio-2000/", env!("CARGO_PKG_VERSION"));
 /// The `User-Agent` matters: some directories and stations refuse a request that
 /// does not name itself.
 pub fn open(url: &str, on_title: impl FnMut(&str) + Send + 'static) -> Result<Station> {
+    open_within(url, SILENCE, on_title)
+}
+
+/// Opens a station, giving up when it sends nothing for `silence`.
+///
+/// The limit is an argument so a test can use milliseconds instead of the ten
+/// seconds a listener gets.
+pub fn open_within(
+    url: &str,
+    silence: Duration,
+    on_title: impl FnMut(&str) + Send + 'static,
+) -> Result<Station> {
     let client = reqwest::blocking::Client::builder()
         .user_agent(USER_AGENT)
+        .timeout(silence)
         .build()
         .map_err(|err| Error::Http(format!("{url}: {err}")))?;
     let response = client
