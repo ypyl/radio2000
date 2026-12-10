@@ -5,6 +5,12 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **Stations at a rate the sound card does not offer now play.** 101.ru sends
+  22050 Hz mono, which the output device does not have, and the app said so
+  instead of playing it. The audio is now converted to the device's own format,
+  so that station and others like it play, and the stations that already played
+  are untouched.
+
 - **The volume is remembered.** Set the slider once and the app opens at that
   volume next time, on every station. A remembered volume that makes no sense
   opens at full.
