@@ -1,0 +1,8 @@
+# Four jobs, not cargo's default of one per core.
+#
+# The test binaries link against the whole `rune` tree, so sixteen parallel
+# links reach this machine's commit limit: `cargo test` failed with "the paging
+# file is too small" at a 71.7 GB peak. Four jobs peak at 37.4 GB and build in
+# the same 75 seconds (2026-12-10, REPO-FACTS.md carries the measurement).
+[build]
+jobs = 4
