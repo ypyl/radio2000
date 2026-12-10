@@ -4,9 +4,11 @@ use rune::tok::{self, type_};
 use rune::{App, AppHandle, AppSpec, Cx, El, Tx, col, el, row, text};
 use rune_kit::{Cell, Kit, SortDir, Table, TableColumn, TableState};
 
+use crate::engine::StreamFormat;
 use crate::list::{SortBy, StationList, row_id};
 use crate::player::{Event, Player};
 use crate::playlist::Entry;
+use crate::status;
 
 /// Everything the window reads and changes.
 pub struct AppState {
@@ -16,6 +18,8 @@ pub struct AppState {
     handle: Option<AppHandle<AppState>>,
     play_id: u64,
     status: Option<String>,
+    format: Option<StreamFormat>,
+    elapsed: u64,
 }
 
 impl AppState {
@@ -28,6 +32,8 @@ impl AppState {
             handle,
             play_id: 0,
             status: None,
+            format: None,
+            elapsed: 0,
         }
     }
 
@@ -55,6 +61,8 @@ impl AppState {
         // playing, so Next and Previous do not leave it on an older row.
         self.table.select(row_id(entry));
         self.status = None;
+        self.format = None;
+        self.elapsed = 0;
 
         let Some(handle) = self.handle.clone() else {
             // No window attached (a test): the list state is all there is to set.
@@ -70,6 +78,7 @@ impl AppState {
     fn apply(&mut self, event: Event) -> bool {
         let id = match &event {
             Event::Started { id, .. }
+            | Event::Tick { id, .. }
             | Event::Title { id, .. }
             | Event::Ended { id }
             | Event::Failed { id, .. } => *id,
@@ -78,20 +87,59 @@ impl AppState {
             return false;
         }
         match event {
-            Event::Started { codec, bitrate, .. } => {
+            Event::Started {
+                codec,
+                bitrate,
+                sample_rate,
+                channels,
+                ..
+            } => {
                 self.list.set_format(codec, bitrate);
+                self.format = Some(StreamFormat {
+                    sample_rate,
+                    channels,
+                });
+                self.elapsed = 0;
+                true
+            }
+            Event::Tick { seconds, .. } => {
+                if self.format.is_none() {
+                    return false;
+                }
+                self.elapsed = seconds;
                 true
             }
             Event::Title { title, .. } => self.list.set_title(&title),
             Event::Ended { .. } => {
                 self.list.stop();
+                self.format = None;
+                self.elapsed = 0;
                 true
             }
             Event::Failed { message, .. } => {
                 self.list.stop();
+                self.format = None;
+                self.elapsed = 0;
                 self.status = Some(message);
                 true
             }
+        }
+    }
+
+    /// The line under the list: a failure, or what is playing and for how long.
+    pub fn line_text(&self) -> String {
+        if let Some(status) = &self.status {
+            return status.clone();
+        }
+        match self.format {
+            Some(format) => status::playing(
+                self.list.codec(),
+                self.list.bitrate(),
+                format.sample_rate,
+                format.channels,
+                self.elapsed,
+            ),
+            None => String::new(),
         }
     }
 
@@ -187,7 +235,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     })
     .build(s, &kit);
 
-    let status = s.status.clone().unwrap_or_default();
+    let status = s.line_text();
     let sub = text(format!("{} stations", s.list.len()))
         .font(type_::LABEL)
         .color(t.text_secondary);
@@ -226,4 +274,113 @@ pub fn open(entries: Vec<Entry>) {
     let handle = app.handle();
     app.init(move || AppState::new(entries, Some(handle.clone())))
         .run();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn window() -> AppState {
+        let entries = (0..3)
+            .map(|i| Entry {
+                title: format!("Station {i}"),
+                address: format!("https://example.test/{i}"),
+            })
+            .collect();
+        let mut state = AppState::for_test(entries);
+        state.play(0);
+        state
+    }
+
+    /// The window has no handle here, so a listen keeps the request id it
+    /// starts with: zero, which is what these events carry.
+    fn started(state: &mut AppState) {
+        state.apply(Event::Started {
+            id: 0,
+            name: Some("Station 0".into()),
+            codec: Some("MP3".into()),
+            bitrate: Some("128".into()),
+            sample_rate: 44_100,
+            channels: 2,
+        });
+    }
+
+    /// Scenario: the status line names the playing station's format.
+    #[test]
+    fn the_window_shows_the_format_of_the_playing_station() {
+        let mut state = window();
+        started(&mut state);
+        assert_eq!(
+            state.line_text(),
+            "MP3 | 128 kbps | 44100 Hz | stereo | 00:00:00"
+        );
+    }
+
+    /// Scenario: the listening time starts again with a new station.
+    #[test]
+    fn the_listening_time_starts_again_with_a_new_station() {
+        let mut state = window();
+        started(&mut state);
+        assert!(state.apply(Event::Tick { id: 0, seconds: 65 }));
+        assert!(state.line_text().ends_with("00:01:05"));
+
+        state.play(1);
+        started(&mut state);
+        assert!(state.line_text().ends_with("00:00:00"));
+    }
+
+    #[test]
+    fn nothing_is_shown_before_a_station_starts() {
+        let state = AppState::for_test(Vec::new());
+        assert_eq!(state.line_text(), "");
+    }
+
+    #[test]
+    fn a_failure_takes_the_line_and_a_later_tick_does_not_replace_it() {
+        let mut state = window();
+        assert!(state.apply(Event::Failed {
+            id: 0,
+            message: "the station answered 403".into(),
+        }));
+        assert_eq!(state.line_text(), "the station answered 403");
+        assert!(!state.apply(Event::Tick { id: 0, seconds: 3 }));
+        assert_eq!(state.line_text(), "the station answered 403");
+    }
+
+    /// The line reaches the frame, not only the state: the window's last label
+    /// carries it. A screenshot is not available headlessly, so the frame's own
+    /// text is what the check reads.
+    #[test]
+    fn the_window_draws_the_line_it_was_given() {
+        let mut state = window();
+        started(&mut state);
+        let mut rt = rune::Runtime::new(
+            state,
+            view,
+            (900.0, 500.0),
+            rune::Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        rt.frame(0.0);
+        let tree = rt.accessibility_tree();
+        let drawn = tree
+            .nodes
+            .iter()
+            .filter_map(|(_, node)| node.value())
+            .any(|value| value == "MP3 | 128 kbps | 44100 Hz | stereo | 00:00:00");
+        assert!(drawn, "the status line is not in the frame");
+    }
+
+    #[test]
+    fn a_tick_from_a_replaced_listen_is_ignored() {
+        let mut state = window();
+        started(&mut state);
+        assert!(!state.apply(Event::Tick { id: 7, seconds: 3 }));
+        assert_eq!(
+            state.line_text(),
+            "MP3 | 128 kbps | 44100 Hz | stereo | 00:00:00"
+        );
+    }
 }

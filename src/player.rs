@@ -21,7 +21,13 @@ pub enum Event {
         name: Option<String>,
         codec: Option<String>,
         bitrate: Option<String>,
+        /// Samples per second the decoder reports.
+        sample_rate: u32,
+        /// Channel count the decoder reports.
+        channels: u16,
     },
+    /// A whole second of audio has been played since the listen started.
+    Tick { id: u64, seconds: u64 },
     /// The station announced a new track title.
     Title { id: u64, title: String },
     /// The listen ended on its own, or was replaced.
@@ -98,17 +104,27 @@ impl Player {
                 }
             };
 
-            let started = Event::Started {
-                id,
-                name: station.name.clone(),
-                codec: codec_label(station.content_type.as_deref()),
-                bitrate: station.bitrate.clone(),
+            let started = (
+                station.name.clone(),
+                codec_label(station.content_type.as_deref()),
+                station.bitrate.clone(),
+            );
+            let started_events = Arc::clone(&events);
+            let mut on_progress = move |progress: engine::Progress| match progress {
+                engine::Progress::Format(format) => started_events(Event::Started {
+                    id,
+                    name: started.0.clone(),
+                    codec: started.1.clone(),
+                    bitrate: started.2.clone(),
+                    sample_rate: format.sample_rate,
+                    channels: format.channels,
+                }),
+                engine::Progress::Second(seconds) => started_events(Event::Tick { id, seconds }),
             };
-            events(started);
 
             let mut sink = CpalSink::new();
             let report =
-                engine::play_until(station.reader, &mut sink, None, &stop, &mut |_format| {});
+                engine::play_until(station.reader, &mut sink, None, &stop, &mut on_progress);
             match report {
                 Ok(_) => events(Event::Ended { id }),
                 Err(err) => events(Event::Failed {

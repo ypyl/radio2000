@@ -8,8 +8,8 @@
   one second mark after a one-second fixture plays to its end.
 - [ ] 1.3 The window shows the line once a station starts, counts it up, and
   starts it again for the next station.
-  Verify: `cargo test --test app` passes, and `cargo run -- --playlist
-  tests/fixtures/radio-playlist.m3u8 --snap .tmp/status.png` shows the line.
+  Verify: `cargo test --lib` passes, covering the line the state holds and the
+  same line inside the rendered frame.
 - [ ] 1.4 A failed station still writes its sentence, and nothing is shown
   before a station starts.
   Verify: `cargo test --test app` covers both.

@@ -5,6 +5,10 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The window says what is playing.** The line under the list names the playing
+  station's codec, bitrate, sample rate and channel layout, then how long you
+  have been listening. It starts again from zero when you pick another station.
+
 - **Station names sort the way they read.** Sorting by Station put uppercase
   names first regardless of their letters, so `Chillits` came after `CINEMIX`.
 

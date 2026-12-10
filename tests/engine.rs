@@ -46,6 +46,27 @@ fn a_stream_that_ends_stops_the_listen() {
     assert!(sink.finished, "the sink was never closed");
 }
 
+/// The play loop reports whole seconds from the frames it wrote, so the
+/// window's listening time cannot run ahead of the audio.
+#[test]
+fn the_play_loop_reports_whole_seconds() {
+    let mut sink = Nice::default();
+    let file = File::open(fixture()).expect("the tone fixture is missing");
+    let mut seconds = Vec::new();
+    engine::play(file, &mut sink, None, &mut |progress| {
+        if let engine::Progress::Second(second) = progress {
+            seconds.push(second);
+        }
+    })
+    .expect("play failed");
+
+    assert_eq!(seconds.first(), Some(&1), "no second mark: {seconds:?}");
+    assert!(
+        seconds.windows(2).all(|pair| pair[0] < pair[1]),
+        "seconds went backwards: {seconds:?}"
+    );
+}
+
 #[test]
 fn the_wav_file_has_sizes_patched_on_finish() {
     let path = ".tmp/patched.wav";
