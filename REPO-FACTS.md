@@ -70,6 +70,14 @@ confirmed yet.
   `api.somafm.com`. Each `.pls` lists four mirrors and `File1` is served, so the
   first one is enough (2026-12-10, fetched both documents by hand).
 
+- Building the tests at cargo's default sixteen jobs peaks at 71.7 GB of commit
+  against a 75.7 GB virtual-memory total, and `cargo test` then fails with
+  `found invalid metadata files for crate rune` or `the paging file is too
+  small`. Four jobs peak at 37.4 GB and take the same 75 s, eight jobs at
+  51.1 GB and the same 75 s, sixteen at 156 s (2026-12-10, `cargo test --no-run`
+  after `cargo clean -p radio2000`, a 250 ms commit sampler). `.cargo/config.toml`
+  therefore caps the build at four jobs.
+
 ## Generated files
 
 - `Cargo.lock` is written by cargo and committed on purpose: this is a binary,
