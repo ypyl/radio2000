@@ -19,6 +19,8 @@ pub struct AppState {
     play_id: u64,
     status: Option<String>,
     format: Option<StreamFormat>,
+    /// Seconds played before the current connection started.
+    base: u64,
     elapsed: u64,
 }
 
@@ -33,6 +35,7 @@ impl AppState {
             play_id: 0,
             status: None,
             format: None,
+            base: 0,
             elapsed: 0,
         }
     }
@@ -62,6 +65,7 @@ impl AppState {
         self.table.select(row_id(entry));
         self.status = None;
         self.format = None;
+        self.base = 0;
         self.elapsed = 0;
 
         let Some(handle) = self.handle.clone() else {
@@ -80,7 +84,7 @@ impl AppState {
             Event::Started { id, .. }
             | Event::Tick { id, .. }
             | Event::Title { id, .. }
-            | Event::Ended { id }
+            | Event::Reconnecting { id, .. }
             | Event::Failed { id, .. } => *id,
         };
         if id != self.play_id {
@@ -99,26 +103,30 @@ impl AppState {
                     sample_rate,
                     channels,
                 });
-                self.elapsed = 0;
+                // A reconnect starts the play loop's count again at one, so the
+                // time already listened is carried into the new count.
+                self.base = self.elapsed;
+                self.status = None;
                 true
             }
             Event::Tick { seconds, .. } => {
                 if self.format.is_none() {
                     return false;
                 }
-                self.elapsed = seconds;
+                self.elapsed = self.base + seconds;
                 true
             }
             Event::Title { title, .. } => self.list.set_title(&title),
-            Event::Ended { .. } => {
-                self.list.stop();
-                self.format = None;
-                self.elapsed = 0;
+            Event::Reconnecting {
+                attempt, seconds, ..
+            } => {
+                self.status = Some(status::reconnecting(attempt, seconds));
                 true
             }
             Event::Failed { message, .. } => {
                 self.list.stop();
                 self.format = None;
+                self.base = 0;
                 self.elapsed = 0;
                 self.status = Some(message);
                 true
@@ -327,6 +335,64 @@ mod tests {
         state.play(1);
         started(&mut state);
         assert!(state.line_text().ends_with("00:00:00"));
+    }
+
+    /// Scenario: the window says the station is reconnecting.
+    #[test]
+    fn the_window_says_the_station_is_reconnecting() {
+        let mut state = window();
+        started(&mut state);
+        assert!(state.apply(Event::Reconnecting {
+            id: 0,
+            attempt: 3,
+            seconds: 4
+        }));
+        assert_eq!(state.line_text(), "reconnecting in 4s (attempt 3)");
+    }
+
+    /// Scenario: playing again clears the message.
+    #[test]
+    fn playing_again_clears_the_reconnect_message() {
+        let mut state = window();
+        started(&mut state);
+        assert!(state.apply(Event::Reconnecting {
+            id: 0,
+            attempt: 1,
+            seconds: 1
+        }));
+        assert_eq!(
+            state.line_text(),
+            "reconnecting in 1s (attempt 1)",
+            "the message is not showing"
+        );
+
+        started(&mut state);
+        assert_eq!(
+            state.line_text(),
+            "MP3 | 128 kbps | 44100 Hz | stereo | 00:00:00"
+        );
+    }
+
+    #[test]
+    fn the_listening_time_survives_a_reconnect() {
+        let mut state = window();
+        started(&mut state);
+        assert!(state.apply(Event::Tick { id: 0, seconds: 65 }));
+        assert!(state.line_text().ends_with("00:01:05"));
+
+        assert!(state.apply(Event::Reconnecting {
+            id: 0,
+            attempt: 1,
+            seconds: 1
+        }));
+        started(&mut state);
+        // The play loop starts its count again after the new connection.
+        assert!(state.apply(Event::Tick { id: 0, seconds: 1 }));
+        assert!(
+            state.line_text().ends_with("00:01:06"),
+            "the time fell back: {}",
+            state.line_text()
+        );
     }
 
     #[test]

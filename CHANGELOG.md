@@ -5,6 +5,13 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **A station that drops starts again.** If the stream you are listening to
+  stops, the app tries the station again, waiting a second and then longer each
+  time, up to five attempts. The line under the list says
+  `reconnecting in 4s (attempt 3)` while it waits, and the listening time keeps
+  counting instead of starting over. A station that never plays still reports
+  the reason at once.
+
 - **The window says what is playing.** The line under the list names the playing
   station's codec, bitrate, sample rate and channel layout, then how long you
   have been listening. It starts again from zero when you pick another station.

@@ -7,8 +7,10 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use crate::engine;
+use crate::retry;
 use crate::sink::CpalSink;
 use crate::stream;
 
@@ -28,10 +30,16 @@ pub enum Event {
     },
     /// A whole second of audio has been played since the listen started.
     Tick { id: u64, seconds: u64 },
+    /// The stream dropped and a retry is waiting.
+    Reconnecting {
+        id: u64,
+        /// The number of the wait that just started, from one.
+        attempt: u32,
+        /// How long the wait is.
+        seconds: u64,
+    },
     /// The station announced a new track title.
     Title { id: u64, title: String },
-    /// The listen ended on its own, or was replaced.
-    Ended { id: u64 },
     /// The station or the device refused.
     Failed { id: u64, message: String },
 }
@@ -87,49 +95,78 @@ impl Player {
 
         let events = Arc::new(on_event);
         std::thread::spawn(move || {
-            let titles = Arc::clone(&events);
-            let station = match stream::open(&address, move |title| {
-                titles(Event::Title {
-                    id,
-                    title: title.to_string(),
-                });
-            }) {
-                Ok(station) => station,
-                Err(err) => {
-                    events(Event::Failed {
+            let attempt = || {
+                let titles = Arc::clone(&events);
+                let station = match stream::open(&address, move |title| {
+                    titles(Event::Title {
                         id,
-                        message: err.to_string(),
+                        title: title.to_string(),
                     });
-                    return;
+                }) {
+                    Ok(station) => station,
+                    Err(err) => return retry::Attempt::Refused(err.to_string()),
+                };
+
+                let started = (
+                    station.name.clone(),
+                    codec_label(station.content_type.as_deref()),
+                    station.bitrate.clone(),
+                );
+                let started_events = Arc::clone(&events);
+                let mut on_progress = move |progress: engine::Progress| match progress {
+                    engine::Progress::Format(format) => started_events(Event::Started {
+                        id,
+                        name: started.0.clone(),
+                        codec: started.1.clone(),
+                        bitrate: started.2.clone(),
+                        sample_rate: format.sample_rate,
+                        channels: format.channels,
+                    }),
+                    engine::Progress::Second(seconds) => {
+                        started_events(Event::Tick { id, seconds })
+                    }
+                };
+
+                let mut sink = CpalSink::new();
+                let report =
+                    engine::play_until(station.reader, &mut sink, None, &stop, &mut on_progress);
+                match report {
+                    // A live station has no end: the socket closing is a drop.
+                    Ok(_) => retry::Attempt::Dropped("the stream ended".to_string()),
+                    Err(err) => retry::Attempt::Dropped(err.to_string()),
                 }
             };
 
-            let started = (
-                station.name.clone(),
-                codec_label(station.content_type.as_deref()),
-                station.bitrate.clone(),
-            );
-            let started_events = Arc::clone(&events);
-            let mut on_progress = move |progress: engine::Progress| match progress {
-                engine::Progress::Format(format) => started_events(Event::Started {
+            let waiting_events = Arc::clone(&events);
+            let waiting = move |attempt: u32, delay: Duration| {
+                waiting_events(Event::Reconnecting {
                     id,
-                    name: started.0.clone(),
-                    codec: started.1.clone(),
-                    bitrate: started.2.clone(),
-                    sample_rate: format.sample_rate,
-                    channels: format.channels,
-                }),
-                engine::Progress::Second(seconds) => started_events(Event::Tick { id, seconds }),
+                    attempt,
+                    seconds: delay.as_secs(),
+                });
+            };
+            let sleep = |delay: Duration| {
+                // Sliced, so a new station does not wait out the whole delay.
+                let until = Instant::now() + delay;
+                while Instant::now() < until {
+                    if stop.load(Ordering::Relaxed) {
+                        return;
+                    }
+                    let left = until.saturating_duration_since(Instant::now());
+                    std::thread::sleep(left.min(Duration::from_millis(100)));
+                }
             };
 
-            let mut sink = CpalSink::new();
-            let report =
-                engine::play_until(station.reader, &mut sink, None, &stop, &mut on_progress);
-            match report {
-                Ok(_) => events(Event::Ended { id }),
-                Err(err) => events(Event::Failed {
+            match retry::reconnect(attempt, sleep, waiting, &stop) {
+                // A newer listen took over, and its events carry its own id.
+                retry::Outcome::Stopped => {}
+                retry::Outcome::Refused(reason) => events(Event::Failed {
                     id,
-                    message: err.to_string(),
+                    message: reason,
+                }),
+                retry::Outcome::GaveUp(reason) => events(Event::Failed {
+                    id,
+                    message: format!("could not start the station again: {reason}"),
                 }),
             }
         });

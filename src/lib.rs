@@ -12,6 +12,7 @@ pub mod icy;
 pub mod list;
 pub mod player;
 pub mod playlist;
+pub mod retry;
 pub mod sink;
 pub mod status;
 pub mod stream;
