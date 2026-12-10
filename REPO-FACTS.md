@@ -78,6 +78,15 @@ confirmed yet.
   after `cargo clean -p radio2000`, a 250 ms commit sampler). `.cargo/config.toml`
   therefore caps the build at four jobs.
 
+- The dev build carries line tables only, not full debug info: that halves the
+  linking phase (`cargo test --no-run` 70 s to 32 s), drops the peak commit from
+  37.6 GB to 30.2 GB, and takes the debug files in `target/debug` from 6.34 GB to
+  1.79 GB with the largest `.pdb` at 339 MB instead of 700 MB. A cold rebuild
+  with the new profile took 264 s and peaked at 31.0 GB (2026-12-10, four jobs,
+  a 250 ms commit sampler). Panics still name `file:line`; a debugger has no
+  local variables (2026-12-10, `rustc -C debuginfo=line-tables-only` on a
+  three-line program with an out-of-bounds index).
+
 ## Generated files
 
 - `Cargo.lock` is written by cargo and committed on purpose: this is a binary,
