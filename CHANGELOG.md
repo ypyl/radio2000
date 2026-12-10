@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **Pause and volume.** The window has a Pause button that silences the station
+  without dropping the stream: playing again comes back at live, not where it
+  stopped, and the listening time stands still while paused. A slider sets the
+  volume from silent to full, and the volume is kept when you change station.
+
 - **SomaFM's stations arrive with one command.** `radio2000 --import somafm`
   reads SomaFM's channel directory, resolves each channel to a direct stream,
   and writes a playlist of its own in your profile. It names the file and how

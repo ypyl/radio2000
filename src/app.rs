@@ -2,12 +2,13 @@
 
 use rune::tok::{self, type_};
 use rune::{App, AppHandle, AppSpec, Cx, El, Tx, col, el, row, text};
-use rune_kit::{Cell, Kit, SortDir, Table, TableColumn, TableState};
+use rune_kit::{Cell, Kit, Slider, SortDir, Table, TableColumn, TableState};
 
 use crate::engine::StreamFormat;
 use crate::list::{SortBy, StationList, row_id};
 use crate::player::{Event, Player};
 use crate::playlist::Entry;
+use crate::sink;
 use crate::status;
 use crate::store::Store;
 
@@ -25,6 +26,10 @@ pub struct AppState {
     elapsed: u64,
     /// Where the last session is kept, when the app has a profile.
     store: Option<Store>,
+    /// Whether the playing station's sound is stopped.
+    paused: bool,
+    /// The output volume, as a percentage.
+    volume: u32,
 }
 
 impl AppState {
@@ -41,6 +46,8 @@ impl AppState {
             base: 0,
             elapsed: 0,
             store: None,
+            paused: false,
+            volume: sink::FULL,
         }
     }
 
@@ -77,6 +84,37 @@ impl AppState {
         app
     }
 
+    /// Stops or resumes the sound, and says which the button will do next.
+    pub fn toggle_pause(&mut self) {
+        self.paused = !self.paused;
+        self.player.set_paused(self.paused);
+    }
+
+    /// Whether the sound is stopped.
+    pub fn is_paused(&self) -> bool {
+        self.paused
+    }
+
+    /// What the transport button offers: the action, not the state.
+    pub fn pause_label(&self) -> &'static str {
+        if self.paused {
+            "▶ Play"
+        } else {
+            "❚❚ Pause"
+        }
+    }
+
+    /// Sets the output volume, as a percentage.
+    pub fn set_volume(&mut self, percent: u32) {
+        self.volume = percent.min(sink::FULL);
+        self.player.set_volume(self.volume);
+    }
+
+    /// The output volume, as a percentage.
+    pub fn volume(&self) -> u32 {
+        self.volume
+    }
+
     /// Sorts the list and remembers the sort.
     pub fn sort(&mut self, by: SortBy, descending: bool) {
         self.list.sort(by, descending);
@@ -108,6 +146,8 @@ impl AppState {
             store.remember_station(&address);
         }
         self.list.play(entry, None);
+        // A station starts playing, even when the one before it was paused.
+        self.paused = false;
         // The table keeps its own highlight; point it at the station that is
         // playing, so Next and Previous do not leave it on an older row.
         self.table.select(row_id(entry));
@@ -214,6 +254,11 @@ impl AppState {
         self.table.selected().next().map(str::to_string)
     }
 
+    /// The volume the audio worker holds, for tests.
+    pub fn player_volume(&self) -> u32 {
+        self.player.volume()
+    }
+
     /// The sort the table's header shows, for tests.
     pub fn table_sort(&self) -> Option<(String, bool)> {
         self.table
@@ -314,12 +359,28 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 .child(sub)
                 .child(el().grow(1.0))
                 .child(
+                    button(s.pause_label(), "pause", t)
+                        .on_press(|s: &mut AppState, _tx: &mut Tx| s.toggle_pause()),
+                )
+                .child(
                     button("◀ Previous", "prev", t)
                         .on_press(|s: &mut AppState, tx: &mut Tx| s.step(false, tx)),
                 )
                 .child(
                     button("Next ▶", "next", t)
                         .on_press(|s: &mut AppState, tx: &mut Tx| s.step(true, tx)),
+                )
+                .child(
+                    Slider::new("volume", s.volume as f32)
+                        .range(0.0..=100.0)
+                        .step(1.0)
+                        .label("Volume")
+                        .value_text(format!("{}%", s.volume))
+                        .width(120.0)
+                        .on_change(|s: &mut AppState, value, _done| {
+                            s.set_volume(value.round() as u32);
+                        })
+                        .build(&kit),
                 ),
         )
         .child(table.grow(1.0).min_h(0.0))
@@ -489,6 +550,55 @@ mod tests {
         assert!(state.line_text().ends_with("00:00:00"));
     }
 
+    /// Scenario: a paused station goes silent (the window's share: it says so).
+    #[test]
+    fn the_pause_button_says_what_it_does() {
+        let mut state = window();
+        assert!(!state.is_paused());
+        assert_eq!(state.pause_label(), "❚❚ Pause");
+
+        state.toggle_pause();
+        assert!(state.is_paused());
+        assert_eq!(state.pause_label(), "▶ Play");
+
+        state.toggle_pause();
+        assert!(!state.is_paused());
+        assert_eq!(state.pause_label(), "❚❚ Pause");
+    }
+
+    #[test]
+    fn a_new_station_plays_even_when_the_last_one_was_paused() {
+        let mut state = window();
+        state.toggle_pause();
+        assert!(state.is_paused());
+
+        state.play(1);
+
+        assert!(!state.is_paused(), "the new station started paused");
+    }
+
+    /// Scenario: the volume is kept for the next station.
+    #[test]
+    fn the_volume_is_kept_for_the_next_station() {
+        let mut state = window();
+        state.set_volume(40);
+        assert_eq!(state.volume(), 40);
+
+        state.play(1);
+
+        assert_eq!(state.volume(), 40);
+        assert_eq!(state.player_volume(), 40, "the worker did not hear it");
+    }
+
+    #[test]
+    fn the_volume_stops_at_full_and_at_silent() {
+        let mut state = window();
+        state.set_volume(500);
+        assert_eq!(state.volume(), 100);
+        state.set_volume(0);
+        assert_eq!(state.volume(), 0);
+    }
+
     /// Scenario: the window says the station is reconnecting.
     #[test]
     fn the_window_says_the_station_is_reconnecting() {
@@ -589,6 +699,30 @@ mod tests {
             .filter_map(|(_, node)| node.value())
             .any(|value| value == "MP3 | 128 kbps | 44100 Hz | stereo | 00:00:00");
         assert!(drawn, "the status line is not in the frame");
+    }
+
+    #[test]
+    fn the_transport_and_the_volume_reach_the_frame() {
+        let state = window();
+        let mut rt = rune::Runtime::new(
+            state,
+            view,
+            (1000.0, 620.0),
+            rune::Env {
+                system_dark: true,
+                scale: 1.0,
+            },
+        );
+        rt.frame(0.0);
+        let tree = rt.accessibility_tree();
+        let drawn = |needle: &str| {
+            tree.nodes.iter().any(|(_, node)| {
+                node.label().is_some_and(|text| text.contains(needle))
+                    || node.value().is_some_and(|text| text.contains(needle))
+            })
+        };
+        assert!(drawn("Pause"), "the pause button is not in the frame");
+        assert!(drawn("Volume"), "the volume slider is not in the frame");
     }
 
     #[test]

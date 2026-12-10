@@ -63,6 +63,7 @@ where
         sink,
         max_seconds,
         &AtomicBool::new(false),
+        &AtomicBool::new(false),
         on_progress,
     )
 }
@@ -70,12 +71,15 @@ where
 /// Plays until the duration expires, the stream ends, or `stop` is set.
 ///
 /// The stop flag is what lets the window move to another station without
-/// waiting for the current one to fail or finish.
+/// waiting for the current one to fail or finish. While `paused` is set the
+/// stream is still read but nothing is decoded, written, or counted, so playing
+/// again is at live and the listening time does not run.
 pub fn play_until<R>(
     reader: R,
     sink: &mut dyn Sink,
     max_seconds: Option<f64>,
     stop: &AtomicBool,
+    paused: &AtomicBool,
     on_progress: &mut dyn FnMut(Progress),
 ) -> Result<Report>
 where
@@ -144,6 +148,12 @@ where
             Err(err) => return Err(Error::Stream(format!("the stream stopped: {err}"))),
         };
         if packet.track_id != track_id {
+            continue;
+        }
+        if paused.load(Ordering::Relaxed) {
+            // Keep the stream drained and at live without decoding what nobody
+            // hears, and empty the device's cushion so no stale audio returns.
+            sink.flush();
             continue;
         }
         match decoder.decode(&packet) {

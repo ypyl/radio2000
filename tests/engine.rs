@@ -3,6 +3,8 @@
 use std::fs::File;
 use std::io::Read;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use radio2000::engine;
@@ -85,6 +87,146 @@ fn the_wav_file_has_sizes_patched_on_finish() {
     assert_eq!(data, 8, "four samples of two bytes each");
     assert_eq!(riff as usize, bytes.len() - 8);
     let _ = std::fs::remove_file(path);
+}
+
+/// A reader that counts the bytes it hands over.
+struct Counted<R> {
+    inner: R,
+    bytes: Arc<AtomicUsize>,
+}
+
+impl<R: Read> Read for Counted<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let read = self.inner.read(buf)?;
+        self.bytes.fetch_add(read, Ordering::Relaxed);
+        Ok(read)
+    }
+}
+
+/// A sink that counts what reaches it, and can resume a paused listen.
+#[derive(Default)]
+struct Counter {
+    samples: usize,
+    flushes: usize,
+    /// Clears the pause flag once this many flushes have happened.
+    resume_after: Option<(usize, Arc<AtomicBool>)>,
+}
+
+impl Sink for Counter {
+    fn open(&mut self, _: u32, _: u16) -> radio2000::Result<()> {
+        Ok(())
+    }
+
+    fn write(&mut self, samples: &[f32]) -> radio2000::Result<()> {
+        self.samples += samples.len();
+        Ok(())
+    }
+
+    fn flush(&mut self) {
+        self.flushes += 1;
+        if let Some((after, pause)) = &self.resume_after
+            && self.flushes >= *after
+        {
+            pause.store(false, Ordering::Relaxed);
+        }
+    }
+
+    fn finish(&mut self) -> radio2000::Result<()> {
+        Ok(())
+    }
+}
+
+/// Scenario: a paused station goes silent.
+#[test]
+fn a_paused_listen_writes_nothing_but_keeps_reading() {
+    let size = std::fs::metadata(fixture())
+        .expect("the tone fixture is missing")
+        .len() as usize;
+    let bytes = Arc::new(AtomicUsize::new(0));
+    let paused = AtomicBool::new(true);
+    let mut sink = Counter::default();
+    let file = File::open(fixture()).expect("the tone fixture is missing");
+    let reader = Counted {
+        inner: file,
+        bytes: Arc::clone(&bytes),
+    };
+
+    engine::play_until(
+        reader,
+        &mut sink,
+        None,
+        &AtomicBool::new(false),
+        &paused,
+        &mut |_| {},
+    )
+    .expect("the paused play failed");
+
+    assert_eq!(sink.samples, 0, "samples were played while paused");
+    assert!(sink.flushes > 0, "the sink was never drained");
+    assert_eq!(
+        bytes.load(Ordering::Relaxed),
+        size,
+        "the stream was not read while paused"
+    );
+}
+
+/// Scenario: the listening time stops while paused.
+#[test]
+fn the_listening_time_stops_while_paused() {
+    let paused = Arc::new(AtomicBool::new(false));
+    let mut sink = Counter::default();
+    let mut seconds = Vec::new();
+    let pause_on_first = Arc::clone(&paused);
+    let file = File::open(fixture()).expect("the tone fixture is missing");
+
+    engine::play_until(
+        file,
+        &mut sink,
+        None,
+        &AtomicBool::new(false),
+        &paused,
+        &mut |progress| {
+            if let engine::Progress::Second(second) = progress {
+                seconds.push(second);
+                pause_on_first.store(true, Ordering::Relaxed);
+            }
+        },
+    )
+    .expect("play failed");
+
+    assert_eq!(seconds, vec![1], "the time ran on: {seconds:?}");
+    assert!(sink.samples > 0, "nothing played before the pause");
+}
+
+/// Scenario: playing again continues at live.
+#[test]
+fn playing_again_writes_again() {
+    let paused = Arc::new(AtomicBool::new(true));
+    let mut sink = Counter {
+        resume_after: Some((3, Arc::clone(&paused))),
+        ..Counter::default()
+    };
+    let mut seconds = Vec::new();
+    let file = File::open(fixture()).expect("the tone fixture is missing");
+
+    engine::play_until(
+        file,
+        &mut sink,
+        None,
+        &AtomicBool::new(false),
+        &paused,
+        &mut |progress| {
+            if let engine::Progress::Second(second) = progress {
+                seconds.push(second);
+            }
+        },
+    )
+    .expect("play failed");
+
+    assert!(sink.samples > 0, "nothing played after the resume");
+    // The count picks up where it stopped, and never starts over at zero.
+    assert!(!seconds.contains(&0), "the time restarted: {seconds:?}");
+    assert!(seconds.windows(2).all(|pair| pair[0] < pair[1]));
 }
 
 #[derive(Default)]
