@@ -23,6 +23,8 @@ pub enum Event {
         name: Option<String>,
         codec: Option<String>,
         bitrate: Option<String>,
+        /// The style the station announced, if it announced one.
+        genre: Option<String>,
         /// Samples per second the decoder reports.
         sample_rate: u32,
         /// Channel count the decoder reports.
@@ -118,6 +120,7 @@ impl Player {
                     station.name.clone(),
                     codec_label(station.content_type.as_deref()),
                     station.bitrate.clone(),
+                    station.genre.clone(),
                 );
                 let started_events = Arc::clone(&events);
                 let mut on_progress = move |progress: engine::Progress| match progress {
@@ -126,6 +129,7 @@ impl Player {
                         name: started.0.clone(),
                         codec: started.1.clone(),
                         bitrate: started.2.clone(),
+                        genre: started.3.clone(),
                         sample_rate: format.sample_rate,
                         channels: format.channels,
                     }),

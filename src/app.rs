@@ -67,6 +67,9 @@ impl AppState {
         app.volume = state.volume.min(sink::FULL);
         app.player.set_volume(app.volume);
 
+        for (address, style) in &state.styles {
+            app.list.set_style(address, style);
+        }
         app.list.sort(state.sort, state.descending);
         if state.sort == SortBy::Playlist {
             app.table.clear_sort();
@@ -85,6 +88,17 @@ impl AppState {
             app.table.select(row_id(entry));
         }
         app
+    }
+
+    /// Keeps the style a station announced, on its row and for the next session.
+    fn learn_style(&mut self, style: &str) {
+        let Some(address) = self.list.playing_address().map(str::to_string) else {
+            return;
+        };
+        self.list.set_style(&address, style);
+        if let Some(store) = &mut self.store {
+            store.remember_style(&address, style);
+        }
     }
 
     /// Stops or resumes the sound, and says which the button will do next.
@@ -188,10 +202,14 @@ impl AppState {
             Event::Started {
                 codec,
                 bitrate,
+                genre,
                 sample_rate,
                 channels,
                 ..
             } => {
+                if let Some(genre) = genre {
+                    self.learn_style(&genre);
+                }
                 self.list.set_format(codec, bitrate);
                 self.format = Some(StreamFormat {
                     sample_rate,
@@ -309,9 +327,9 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
             .sortable(),
     )
     .column(
-        TableColumn::new("address", "Address")
-            .flex(2.0)
-            .min(150.0)
+        TableColumn::new("style", "Style")
+            .flex(1.0)
+            .min(100.0)
             .sortable(),
     )
     .column(TableColumn::new("now", "Now playing").flex(3.0).min(200.0))
@@ -327,7 +345,7 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 )),
                 None => Cell::text(""),
             },
-            "address" => Cell::text(s.list.address_at(row).unwrap_or_default()).muted(),
+            "style" => Cell::text(s.list.style_at(row).unwrap_or_default()).muted(),
             "now" if playing => Cell::text(s.list.now_playing().unwrap_or_default()),
             "codec" if playing => Cell::text(s.list.codec().unwrap_or_default()).mono(),
             "kbps" if playing => Cell::text(
@@ -486,13 +504,13 @@ mod tests {
     fn a_station_that_left_the_playlist_leaves_nothing_selected() {
         let mut store = store("app-restore-missing.conf");
         store.remember_station("https://example.test/gone");
-        store.remember_sort(SortBy::Address, false);
+        store.remember_sort(SortBy::Style, false);
 
         let state = AppState::restored(entries(3), None, store);
 
         assert!(state.list().selected().is_none());
         assert_eq!(state.table_selection(), None);
-        assert_eq!(state.list().sort_key(), (SortBy::Address, false));
+        assert_eq!(state.list().sort_key(), (SortBy::Style, false));
     }
 
     /// Scenario: an unreadable state file opens the window at its defaults.
@@ -514,11 +532,11 @@ mod tests {
     fn a_sort_choice_is_written_where_the_next_session_reads_it() {
         let store = store("app-remember-sort.conf");
         let mut state = AppState::restored(entries(3), None, store);
-        state.sort(SortBy::Address, true);
+        state.sort(SortBy::Style, true);
 
         let mut read_back = Store::at(".tmp/app-remember-sort.conf");
         let saved = read_back.load();
-        assert_eq!(saved.sort, SortBy::Address);
+        assert_eq!(saved.sort, SortBy::Style);
         assert!(saved.descending);
     }
 
@@ -543,6 +561,7 @@ mod tests {
             name: Some("Station 0".into()),
             codec: Some("MP3".into()),
             bitrate: Some("128".into()),
+            genre: Some("Ambient".into()),
             sample_rate: 44_100,
             channels: 2,
         });
@@ -619,6 +638,43 @@ mod tests {
 
         let mut read_back = Store::at(".tmp/app-remember-volume.conf");
         assert_eq!(read_back.load().volume, 30);
+    }
+
+    /// Scenario: a style a station announces appears in its row.
+    #[test]
+    fn a_style_a_station_announces_appears_in_its_row() {
+        let store = store("app-style.conf");
+        let mut state = AppState::restored(entries(3), None, store);
+        state.play(1);
+
+        started(&mut state);
+
+        assert_eq!(state.list().style_at(1), Some("Ambient"));
+        assert_eq!(state.list().style_at(0), None);
+
+        // A fresh window on the same file sees it too.
+        let restored = AppState::restored(entries(3), None, Store::at(".tmp/app-style.conf"));
+        assert_eq!(restored.list().style_at(1), Some("Ambient"));
+    }
+
+    /// Scenario: a station with no known style shows nothing.
+    #[test]
+    fn a_station_with_no_known_style_shows_nothing() {
+        let mut state = window();
+        state.apply(Event::Started {
+            id: 0,
+            name: Some("Station 0".into()),
+            codec: Some("MP3".into()),
+            bitrate: Some("128".into()),
+            genre: None,
+            sample_rate: 44_100,
+            channels: 2,
+        });
+        assert_eq!(state.list().style_at(0), None);
+        assert!(
+            state.list().playing().is_some(),
+            "the station stopped playing"
+        );
     }
 
     /// Scenario: the volume is kept for the next station.
@@ -767,6 +823,8 @@ mod tests {
         };
         assert!(drawn("Pause"), "the pause button is not in the frame");
         assert!(drawn("Volume"), "the volume slider is not in the frame");
+        assert!(drawn("Style"), "the style column is not in the frame");
+        assert!(!drawn("Address"), "the address column is still there");
     }
 
     #[test]

@@ -36,6 +36,8 @@ pub struct Imported {
     pub written: usize,
     /// The channels the directory listed.
     pub listed: usize,
+    /// The style of each station written, by address.
+    pub styles: Vec<(String, String)>,
 }
 
 /// One channel of the directory.
@@ -43,6 +45,8 @@ pub struct Imported {
 pub struct Channel {
     /// The name the directory gives it.
     pub title: String,
+    /// The style it plays, as the directory words it.
+    pub genre: Option<String>,
     /// The playlists it offers, best first as the directory sends them.
     pub playlists: Vec<Playlist>,
 }
@@ -74,6 +78,7 @@ pub fn import(base: &str, out: &Path) -> Result<Imported> {
     let channels = channels(&document)?;
 
     let mut entries = Vec::new();
+    let mut styles = Vec::new();
     for channel in &channels {
         let Some(url) = best_playlist(channel) else {
             continue;
@@ -84,6 +89,9 @@ pub fn import(base: &str, out: &Path) -> Result<Imported> {
         let Some(address) = first_stream(&playlist) else {
             continue;
         };
+        if let Some(genre) = &channel.genre {
+            styles.push((address.clone(), genre.clone()));
+        }
         entries.push(Entry {
             title: channel.title.clone(),
             address,
@@ -109,6 +117,7 @@ pub fn import(base: &str, out: &Path) -> Result<Imported> {
         path: out.to_path_buf(),
         written: entries.len(),
         listed: channels.len(),
+        styles,
     })
 }
 
@@ -153,6 +162,12 @@ pub fn channels(document: &str) -> Result<Vec<Channel>> {
         .iter()
         .filter_map(|item| {
             let title = item.get("title").and_then(Value::as_str)?.to_string();
+            let genre = item
+                .get("genre")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|genre| !genre.is_empty())
+                .map(str::to_string);
             let playlists = item
                 .get("playlists")
                 .and_then(Value::as_array)
@@ -168,7 +183,11 @@ pub fn channels(document: &str) -> Result<Vec<Channel>> {
                         .collect()
                 })
                 .unwrap_or_default();
-            Some(Channel { title, playlists })
+            Some(Channel {
+                title,
+                genre,
+                playlists,
+            })
         })
         .collect())
 }
@@ -269,6 +288,13 @@ mod tests {
         assert_eq!(channels[1].title, "Groove Salad");
         assert_eq!(channels[1].playlists[0].format, "mp3");
         assert_eq!(channels[1].playlists[0].quality, "highest");
+    }
+
+    #[test]
+    fn the_directory_genre_is_kept_for_the_style_column() {
+        let channels = channels(&fixture("somafm-channels.json")).expect("cannot read the fixture");
+        assert_eq!(channels[0].genre.as_deref(), Some("ambient"));
+        assert_eq!(channels[1].genre.as_deref(), Some("ambient|electronic"));
     }
 
     #[test]

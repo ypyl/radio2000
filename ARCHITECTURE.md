@@ -89,7 +89,7 @@ flowchart TB
 | Element | Responsibility | Path | Technology |
 |---|---|---|---|
 | Desktop player | Reads the playlist, shows the station list, runs the play loop, decodes, writes audio, imports a directory | `src/main.rs`, `src/app.rs`, `src/list.rs`, `src/player.rs`, `src/stream.rs`, `src/icy.rs`, `src/engine.rs`, `src/sink.rs`, `src/somafm.rs` | Rust 2024, `rune` for the window, `symphonia` to decode, `cpal` for output, `reqwest` for the stream and the directory, `serde_json` for the directory document |
-| State | The station that was selected and the sort the list was in, between sessions | `%APPDATA%\radio2000\state.conf` | Line file, `key=value`, ADR 0004 |
+| State | The station that was selected, the sort, the volume, and the style of every station the app has learned, between sessions | `%APPDATA%\radio2000\state.conf` | Line file, `key=value`, ADR 0004 |
 | Imported playlist | The stations an import wrote, opened like any playlist | `%APPDATA%\radio2000\somafm.m3u8` | Extended M3U |
 
 The window, the audio worker thread, and the decoder are inside the one process

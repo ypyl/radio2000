@@ -141,9 +141,44 @@ fn selecting_by_address_finds_the_station() {
     assert_eq!(list.selected().unwrap().title, "Bravo");
 }
 
+/// Scenario: sorting by style reorders the list.
+#[test]
+fn sorting_by_style_reorders_the_list() {
+    let mut list = three();
+    list.set_style("https://example.test/a", "Soundtracks");
+    list.set_style("https://example.test/b", "ambient");
+    // Alpha is "Soundtracks", Bravo is "ambient", Charlie has none.
+    list.sort(SortBy::Style, false);
+    assert_eq!(
+        titles(&list),
+        vec!["Bravo", "Alpha", "Charlie"],
+        "styles sort by their words, and the station with none is last"
+    );
+
+    list.sort(SortBy::Style, true);
+    assert_eq!(
+        titles(&list),
+        vec!["Alpha", "Bravo", "Charlie"],
+        "backwards still puts the station with no style last"
+    );
+}
+
+#[test]
+fn a_style_is_shown_by_its_stations_address() {
+    let mut list = three();
+    assert_eq!(list.style_at(1), None);
+    // Row 1 is Alpha, at https://example.test/a.
+    list.set_style("https://example.test/a", "  Ambient  ");
+    assert_eq!(list.style_at(1), Some("Ambient"));
+    assert_eq!(list.style_at(0), None);
+    // An empty style is not a style.
+    list.set_style("https://example.test/a", "   ");
+    assert_eq!(list.style_at(1), Some("Ambient"));
+}
+
 #[test]
 fn a_sort_round_trips_through_its_column_name() {
-    for sort in [SortBy::Playlist, SortBy::Title, SortBy::Address] {
+    for sort in [SortBy::Playlist, SortBy::Title, SortBy::Style] {
         assert_eq!(SortBy::from_column(sort.column()), Some(sort));
     }
     assert_eq!(SortBy::from_column("colour"), None);

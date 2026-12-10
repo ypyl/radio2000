@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The list says what a station plays, not where it streams from.** The Address
+  column is gone and a Style column takes its place: the style a station
+  announces (`Soundtracks`, `ambient chill`) or the one SomaFM's directory gives
+  it at import. Styles are kept, sortable, and fill in as stations play.
+
 - **The app has an icon.** A broadcast mark on the window's own background shows
   in the title bar, on the taskbar and in Alt+Tab, instead of the toolkit's
   default.

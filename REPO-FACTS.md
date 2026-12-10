@@ -66,6 +66,16 @@ confirmed yet.
   The addresses it resolves to are `https://iceN.somafm.com/<id>-<rate>-mp3`, and
   the first, Beat Blender, played for three seconds at MP3 128 kbps 44100 Hz
   stereo with a now-playing title (2026-12-10, `--seconds 3 --wav`).
+- `icy-genre` is not universal: CINEMIX sends `Soundtracks`, 101.ru `varios`,
+  RadioBOSS `Other`, and Dance FM and freeCodeCamp Code Radio send none
+  (2026-12-10, the command line's `genre:` line for each). SomaFM's
+  `channels.json` carries a `genre` per channel, so an import fills all 51.
+- `radio-browser.info` has a station record per stream URL with `tags`, served
+  by `GET /json/stations/byurl?url=<encoded address>` on a directory host from
+  `all.api.radio-browser.info`. On 2026-12-10 `de1` and `de2` answered `no
+  available server` and `nl1` and `at1` answered nothing, so nothing may depend
+  on it yet; the station-search change is where it belongs.
+
 - `channels.json` is about 58 KB and its playlist addresses live on
   `api.somafm.com`. Each `.pls` lists four mirrors and `File1` is served, so the
   first one is enough (2026-12-10, fetched both documents by hand).
