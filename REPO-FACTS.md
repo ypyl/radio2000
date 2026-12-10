@@ -54,10 +54,12 @@ confirmed yet.
   `33af7c2290fb32f2d79b39f0db40615820032426`, with the nine `[patch.crates-io]`
   entries at the same revision (2026-12-09, `cargo build` with no unused-patch
   warning). A bump moves the pin and the patch list together.
-- The window renders without a screen:
-  `cargo run -- --playlist <file> --snap out.png --settle --size 1000x620`. On
-  this machine the first frame costs about 1.4 s of GPU init and 300 ms of CPU in
-  a debug build (2026-12-09).
+- The window renders without a screen inside `cargo test`: `rune::Runtime` runs
+  the view and reports the frame's labels through its accessibility tree, so a
+  test reads the text the window drew (2026-12-10, the library test
+  `the_window_draws_the_line_it_was_given`). A debug build runs the twenty
+  library tests, one of which renders a frame, in 0.10 s (2026-12-10,
+  `cargo test --lib`).
 
 ## Generated files
 
