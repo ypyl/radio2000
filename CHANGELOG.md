@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The list stops leaving a hover trail.** Sweeping the pointer down the
+  stations used to leave two or three rows tinted at once while their fade
+  caught up. A row now tints and clears immediately, so only the row under the
+  pointer shows it.
+
 - **Stations at a rate the sound card does not offer now play.** 101.ru sends
   22050 Hz mono, which the output device does not have, and the app said so
   instead of playing it. The audio is now converted to the device's own format,
