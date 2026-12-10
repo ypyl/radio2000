@@ -31,6 +31,13 @@ record.
 Nothing enters `Cargo.toml` without an L2 change that names what it replaces,
 and std or an existing crate comes first.
 
+## Rendering
+
+The window renders on the CPU (`CpuFirst::Only`), and a change that wants the
+GPU starts with an ADR that names what it buys (ADR 0006).
+A view may use any rune effect; one that needs the GPU in a frame is the trigger
+to revisit that ADR, because the CPU path refuses to paint it.
+
 ## Repository
 
 Ignore build output by a path anchored at the repository root: `/target/`, never

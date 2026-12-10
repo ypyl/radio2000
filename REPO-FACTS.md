@@ -87,6 +87,17 @@ confirmed yet.
   local variables (2026-12-10, `rustc -C debuginfo=line-tables-only` on a
   three-line program with an out-of-bounds index).
 
+- The GPU renderer costs about 50 MB of private bytes for this window: 69.3 MB
+  with 26 stations against 19.6 MB on rune's CPU renderer, on the same build and
+  playlist, and the row count barely moves either number (0 stations 56.1 MB,
+  51 stations 69.2 MB). The audio path on its own costs 7.2 MB (2026-12-10,
+  `Get-Process` private bytes sampled every 1.5 s).
+- The app playing a station sits at 24.5 MB of private bytes and 49.2 MB of
+  working set in a release build (debug: the same private bytes, 68.5 MB of
+  working set), against foobar2000's 20.7 MB and 54.3 MB while it played radio
+  (2026-12-10, the listener's Process Explorer window). The remaining gap is the
+  HTTP and TLS stack and the decoder, not the window.
+
 ## Generated files
 
 - `Cargo.lock` is written by cargo and committed on purpose: this is a binary,
