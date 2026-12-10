@@ -4,6 +4,7 @@
 //! forgiving: a file that cannot be read is the same as no file, because the
 //! state is a convenience and never something the listener has to fix.
 
+use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
@@ -32,6 +33,8 @@ pub struct State {
     pub descending: bool,
     /// The output volume, as a percentage.
     pub volume: u32,
+    /// The style of every station the app has learned, by address.
+    pub styles: BTreeMap<String, String>,
 }
 
 impl Default for State {
@@ -41,6 +44,7 @@ impl Default for State {
             sort: SortBy::default(),
             descending: false,
             volume: sink::FULL,
+            styles: BTreeMap::new(),
         }
     }
 }
@@ -96,6 +100,25 @@ impl Store {
         let _ = self.save();
     }
 
+    /// Remembers one station's style and writes the file. A failed write is
+    /// dropped.
+    pub fn remember_style(&mut self, address: &str, style: &str) {
+        self.state
+            .styles
+            .insert(address.to_string(), style.to_string());
+        let _ = self.save();
+    }
+
+    /// Remembers several styles with one write, for an import.
+    pub fn remember_styles<'a>(&mut self, styles: impl IntoIterator<Item = (&'a str, &'a str)>) {
+        for (address, style) in styles {
+            self.state
+                .styles
+                .insert(address.to_string(), style.to_string());
+        }
+        let _ = self.save();
+    }
+
     /// Remembers the volume and writes the file. A failed write is dropped.
     pub fn remember_volume(&mut self, percent: u32) {
         self.state.volume = percent.min(sink::FULL);
@@ -121,6 +144,15 @@ impl Store {
         text.push_str("volume=");
         text.push_str(&self.state.volume.to_string());
         text.push('\n');
+        // A repeating key, one line per station. The address is separated from
+        // the style by a tab, because an address carries `=` in its query string.
+        for (address, style) in &self.state.styles {
+            text.push_str("style=");
+            text.push_str(address);
+            text.push('\t');
+            text.push_str(style);
+            text.push('\n');
+        }
 
         // Written beside the target and renamed over it, so a reader sees the
         // old file or the new one and never half of either.
@@ -173,6 +205,15 @@ fn parse(text: &str) -> State {
                     .ok()
                     .filter(|percent| *percent <= sink::FULL)
                     .unwrap_or(sink::FULL);
+            }
+            "style" => {
+                if let Some((address, style)) = value.split_once('\t') {
+                    let address = address.trim();
+                    let style = style.trim();
+                    if !address.is_empty() && !style.is_empty() {
+                        state.styles.insert(address.to_string(), style.to_string());
+                    }
+                }
             }
             _ => {}
         }
@@ -291,6 +332,47 @@ mod tests {
         std::fs::write(&path, "volume=0\n").expect("cannot write");
         let mut store = Store::at(&path);
         assert_eq!(store.load().volume, 0);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_style_round_trips_with_its_address() {
+        let path = path("store-styles.conf");
+        let mut store = Store::at(&path);
+        store.remember_style(
+            "https://pub0102.101.ru:8443/stream/personal/aacp/64/261635?token=a=b",
+            "ambient chill",
+        );
+
+        let mut read_back = Store::at(&path);
+        let state = read_back.load();
+        assert_eq!(
+            state
+                .styles
+                .get("https://pub0102.101.ru:8443/stream/personal/aacp/64/261635?token=a=b")
+                .map(String::as_str),
+            Some("ambient chill")
+        );
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_later_style_for_the_same_address_wins() {
+        let path = path("store-style-twice.conf");
+        std::fs::write(
+            &path,
+            "style=http://a.test/x\tfirst\nstyle=http://a.test/x\tsecond\n",
+        )
+        .expect("cannot write");
+        let mut store = Store::at(&path);
+        assert_eq!(
+            store
+                .load()
+                .styles
+                .get("http://a.test/x")
+                .map(String::as_str),
+            Some("second")
+        );
         let _ = std::fs::remove_file(path);
     }
 

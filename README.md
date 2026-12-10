@@ -19,8 +19,11 @@ cargo run -- --playlist tests/fixtures/radio-playlist.m3u8
 ```
 
 Select a station to play it, or use Previous and Next. Sorting is by the column
-header. The line under the list names the playing station's codec, bitrate,
-sample rate and channel layout, then how long it has been playing.
+header. The list shows each station's name, its style, its now-playing title, its
+codec and its bitrate; the style is what the station announced in its `icy-genre`
+header or what its directory said, and it is kept between sessions. The line
+under the list names the playing station's codec, bitrate, sample rate and
+channel layout, then how long it has been playing.
 
 A station that drops is started again after a second, then with a longer wait
 each time, up to five attempts; the line says `reconnecting in 4s (attempt 3)`
@@ -102,7 +105,7 @@ seek. Those are the seams the redesign lives in.
 |---|---|---|
 | `#` | `#` | |
 | `Playing` | `Playing` | marker on the active row |
-| `Artist/album` | `Genre` | station metadata |
+| `Artist/album` | `Style` | what the station plays, from its `icy-genre` or its directory |
 | `Track no` | `Codec` | MP3 / AAC / Opus |
 | `Title / track artist` | `Station` + `Now playing` | `Now playing` streams live from ICY |
 | `Duration` | `Bitrate` | kbps, parsed from the stream |

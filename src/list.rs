@@ -3,6 +3,8 @@
 //! This is the whole of the list's behavior, kept away from the window so it can
 //! be tested without rendering anything.
 
+use std::collections::BTreeMap;
+
 use crate::playlist::Entry;
 
 /// What a column can sort by.
@@ -13,8 +15,8 @@ pub enum SortBy {
     Playlist,
     /// The station title.
     Title,
-    /// The stream address.
-    Address,
+    /// The style the station announced or its directory gave it.
+    Style,
 }
 
 impl SortBy {
@@ -23,7 +25,7 @@ impl SortBy {
         match self {
             SortBy::Playlist => "playlist",
             SortBy::Title => "station",
-            SortBy::Address => "address",
+            SortBy::Style => "style",
         }
     }
 
@@ -32,7 +34,7 @@ impl SortBy {
         match column {
             "playlist" => Some(SortBy::Playlist),
             "station" => Some(SortBy::Title),
-            "address" => Some(SortBy::Address),
+            "style" => Some(SortBy::Style),
             _ => None,
         }
     }
@@ -47,6 +49,7 @@ pub struct StationList {
     now_playing: Option<String>,
     codec: Option<String>,
     bitrate: Option<String>,
+    styles: BTreeMap<String, String>,
     sort: SortBy,
     descending: bool,
 }
@@ -63,6 +66,7 @@ impl StationList {
             now_playing: None,
             codec: None,
             bitrate: None,
+            styles: BTreeMap::new(),
             sort: SortBy::Playlist,
             descending: false,
         }
@@ -173,6 +177,28 @@ impl StationList {
         self.entries.get(entry).map(|entry| entry.address.as_str())
     }
 
+    /// Remembers a station's style. An empty style is not a style.
+    pub fn set_style(&mut self, address: &str, style: &str) {
+        let style = style.trim();
+        if style.is_empty() {
+            return;
+        }
+        self.styles.insert(address.to_string(), style.to_string());
+    }
+
+    /// The style shown at a row, if the station has one.
+    pub fn style_at(&self, row: usize) -> Option<&str> {
+        let entry = self.at(row)?;
+        self.styles.get(&entry.address).map(String::as_str)
+    }
+
+    /// The address of the station that is playing, if any.
+    pub fn playing_address(&self) -> Option<&str> {
+        self.playing
+            .and_then(|index| self.entries.get(index))
+            .map(|entry| entry.address.as_str())
+    }
+
     /// The entry that is playing, if any.
     pub fn playing(&self) -> Option<usize> {
         self.playing
@@ -212,20 +238,32 @@ impl StationList {
         self.descending = descending;
         match by {
             SortBy::Playlist => self.order = (0..self.entries.len()).collect(),
-            SortBy::Title | SortBy::Address => {
+            SortBy::Title => {
                 self.order.sort_by(|a, b| {
-                    let left = &self.entries[*a];
-                    let right = &self.entries[*b];
                     // Case-insensitive, so "Chillits" sits before "CINEMIX" and
                     // "BAGeL Radio" beside the other B names.
-                    let order = match by {
-                        SortBy::Title => left.title.to_lowercase().cmp(&right.title.to_lowercase()),
-                        _ => left
-                            .address
-                            .to_lowercase()
-                            .cmp(&right.address.to_lowercase()),
-                    };
+                    let order = self.entries[*a]
+                        .title
+                        .to_lowercase()
+                        .cmp(&self.entries[*b].title.to_lowercase());
                     if descending { order.reverse() } else { order }
+                });
+            }
+            SortBy::Style => {
+                let style = |index: usize| {
+                    self.styles
+                        .get(&self.entries[index].address)
+                        .map(String::as_str)
+                        .unwrap_or_default()
+                };
+                self.order.sort_by(|a, b| {
+                    let (left, right) = (style(*a), style(*b));
+                    // A station whose style nobody knows is not a style; it
+                    // sorts after the ones that have one, either way.
+                    left.is_empty().cmp(&right.is_empty()).then_with(|| {
+                        let order = left.to_lowercase().cmp(&right.to_lowercase());
+                        if descending { order.reverse() } else { order }
+                    })
                 });
             }
         }

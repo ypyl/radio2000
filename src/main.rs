@@ -74,6 +74,18 @@ fn import(source: &str) -> Result<()> {
         ));
     };
     let done = somafm::import(somafm::SOMAFM, &dir.join("somafm.m3u8"))?;
+    if !done.styles.is_empty() {
+        // The directory's styles fill the list's Style column without waiting
+        // for each station to play.
+        if let Some(mut store) = store::Store::in_profile() {
+            store.load();
+            store.remember_styles(
+                done.styles
+                    .iter()
+                    .map(|(address, style)| (address.as_str(), style.as_str())),
+            );
+        }
+    }
     println!(
         "wrote {} of {} stations to {}",
         done.written,
