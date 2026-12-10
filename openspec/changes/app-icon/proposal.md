@@ -48,3 +48,11 @@ and the gate is this proposal.
    the binary, so there is no file to install or lose.
 
 Level **L1**, `x-level: L1`, `skip_specs: true`, one gate on this proposal.
+
+## Approval
+
+- Gate: L1 whole change
+- Approved by: Yauhen Pyl
+- Approved at: 2026-12-10
+- Artifact: openspec/changes/app-icon/proposal.md sha256:0718f48eeed6150be68380f33e38977f5130ba38ec1acac7a2d3cddbcfa04185
+- Words: "(none)"

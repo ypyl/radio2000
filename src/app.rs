@@ -399,8 +399,16 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .child(text(status).font(type_::LABEL).color(t.text_secondary))
 }
 
+/// The window icon: a broadcast dot and two arcs, drawn by `assets/icon/make_icon.py`.
+pub const ICON: &[u8] = include_bytes!("../assets/icon/radio2000-256.png");
+
 /// Opens the window and runs it until it is closed.
 pub fn open(entries: Vec<Entry>) {
+    // Before the window exists: each window takes the icon that is current when
+    // it is created.
+    if let Err(err) = rune::set_app_icon(ICON.to_vec()) {
+        eprintln!("radio2000: {err}");
+    }
     let spec = AppSpec::new("radio2000", (1000.0, 620.0), || unreachable!(), view);
     // Painted on the CPU, never on the GPU: ADR 0006. The device alone costs
     // about 50 MB of private bytes for a window that uses no GPU feature.
