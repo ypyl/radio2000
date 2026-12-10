@@ -17,6 +17,11 @@
 The count the command prints is `written of listed`, so a channel that was
 skipped is visible instead of silently missing.
 
+Two rules protect a playlist that worked yesterday: a fetch that would exceed
+its size cap is an error rather than a short parse, and an import that resolves
+no station at all writes nothing and fails, so a bad day at the directory cannot
+replace a good playlist with an empty one.
+
 ## Reading JSON
 
 ADR 0005: `serde_json::Value`, fields by name, defaults for anything missing.

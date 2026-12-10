@@ -5,6 +5,12 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **SomaFM's stations arrive with one command.** `radio2000 --import somafm`
+  reads SomaFM's channel directory, resolves each channel to a direct stream,
+  and writes a playlist of its own in your profile. It names the file and how
+  many stations went in, and a directory it cannot reach is one sentence with no
+  file written. A station's title cannot break the playlist it is written into.
+
 - **The window opens where you left it.** Close the app with a station selected
   and a sort chosen, and the next start selects that station (silent until you
   start it) and sorts the list the same way. It keeps that in

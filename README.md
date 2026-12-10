@@ -35,6 +35,20 @@ The window's layout and its text are checked without a screen: the tests render
 a frame and read the rows and the labels out of it, so `cargo test` covers the
 window.
 
+SomaFM's stations, with one command:
+
+```
+cargo run -- --import somafm
+```
+
+It reads SomaFM's channel directory, resolves every channel to a direct stream,
+and writes `%APPDATA%\radio2000\somafm.m3u8`, which opens like any other
+playlist:
+
+```
+cargo run -- --playlist "$APPDATA/radio2000/somafm.m3u8"
+```
+
 One station, for ten seconds, on the command line:
 
 ```
@@ -53,10 +67,11 @@ are the commands the gate runs.
 
 ## Where to start
 
-M0, M1 and M2 are in place: a playlist opens in a window, the selected station
-plays, the rows carry the station's own titles, the window says what is
-playing, a stream that drops is started again, and a stream that goes silent is
-treated as dropped. The next step is M3: importing SomaFM's channels, searching
+M0, M1 and M2 are in place, and M3 is under way: a playlist opens in a window,
+the selected station plays, the rows carry the station's own titles, the window
+says what is playing, a stream that drops or goes silent is started again, the
+window opens on the station and sort you left, and SomaFM's directory imports
+into a playlist of its own. The next steps are station search over
 radio-browser.info, several playlists open at once, and a favourites list that
 survives a restart. The UI framework was chosen against the running pipeline,
 not before it; see `adr/0001-rust-desktop-player.md`.

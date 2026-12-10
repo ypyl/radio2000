@@ -5,18 +5,21 @@ use std::process::ExitCode;
 use radio2000::engine;
 use radio2000::sink::{CpalSink, Sink, WavSink};
 use radio2000::status::{self, TitleLine};
-use radio2000::{Result, app, playlist, stream};
+use radio2000::{Error, Result, app, playlist, somafm, store, stream};
 
 const USAGE: &str = "\
 radio2000: play one radio station
 
 usage:
   radio2000 <address> [--seconds N] [--wav PATH]
+  radio2000 --playlist PATH
+  radio2000 --import somafm
 
   <address>        the station's stream address
   --seconds N      stop after N seconds; without it, play until the stream ends
   --wav PATH       write what was decoded to a WAV file instead of playing it
   --playlist PATH  open the window on a .m3u or .m3u8 playlist
+  --import somafm  write the SomaFM stations to a playlist of their own
   -h, --help       show this text
 ";
 
@@ -28,6 +31,15 @@ struct Args {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if let Some(source) = import_arg(&args) {
+        return match import(&source) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("radio2000: {err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if let Some(path) = playlist_arg(&args) {
         return match playlist::load(&path) {
             Ok(entries) => {
@@ -47,6 +59,42 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Writes a station directory to a playlist of its own in the profile.
+fn import(source: &str) -> Result<()> {
+    if source != "somafm" {
+        return Err(Error::Http(format!(
+            "{source} is not a directory this build imports; it imports somafm"
+        )));
+    }
+    let Some(dir) = store::profile_dir() else {
+        return Err(Error::Http(
+            "no profile directory, so there is nowhere to write the playlist".to_string(),
+        ));
+    };
+    let done = somafm::import(somafm::SOMAFM, &dir.join("somafm.m3u8"))?;
+    println!(
+        "wrote {} of {} stations to {}",
+        done.written,
+        done.listed,
+        done.path.display()
+    );
+    Ok(())
+}
+
+/// The directory to import, from `--import NAME` or `--import=NAME`.
+fn import_arg(args: &[String]) -> Option<String> {
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        if arg == "--import" {
+            return rest.next().cloned();
+        }
+        if let Some(name) = arg.strip_prefix("--import=") {
+            return Some(name.to_string());
+        }
+    }
+    None
 }
 
 /// The playlist the window should open, from `--playlist PATH` or `--playlist=PATH`.
