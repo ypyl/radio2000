@@ -9,6 +9,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
 use crate::list::SortBy;
+use crate::sink;
 
 /// The most the app will read from the state file. Anything past it is not state.
 const LIMIT: u64 = 64 * 1024;
@@ -21,7 +22,7 @@ pub fn profile_dir() -> Option<PathBuf> {
 }
 
 /// What the last session left behind.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct State {
     /// The address of the station that was selected.
     pub station: Option<String>,
@@ -29,6 +30,19 @@ pub struct State {
     pub sort: SortBy,
     /// Whether that sort ran backwards.
     pub descending: bool,
+    /// The output volume, as a percentage.
+    pub volume: u32,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        State {
+            station: None,
+            sort: SortBy::default(),
+            descending: false,
+            volume: sink::FULL,
+        }
+    }
 }
 
 /// The file the state lives in, and what it holds now.
@@ -82,6 +96,12 @@ impl Store {
         let _ = self.save();
     }
 
+    /// Remembers the volume and writes the file. A failed write is dropped.
+    pub fn remember_volume(&mut self, percent: u32) {
+        self.state.volume = percent.min(sink::FULL);
+        let _ = self.save();
+    }
+
     fn save(&self) -> io::Result<()> {
         if let Some(parent) = self.path.parent() {
             fs::create_dir_all(parent)?;
@@ -97,6 +117,9 @@ impl Store {
         text.push('\n');
         text.push_str("direction=");
         text.push_str(if self.state.descending { "desc" } else { "asc" });
+        text.push('\n');
+        text.push_str("volume=");
+        text.push_str(&self.state.volume.to_string());
         text.push('\n');
 
         // Written beside the target and renamed over it, so a reader sees the
@@ -142,6 +165,15 @@ fn parse(text: &str) -> State {
             "station" if !value.is_empty() => state.station = Some(value.to_string()),
             "sort" => state.sort = SortBy::from_column(value).unwrap_or_default(),
             "direction" => state.descending = value.eq_ignore_ascii_case("desc"),
+            // A volume past full, below silent, or not a number is the default
+            // rather than a clamp: the file is not a place to invent a value.
+            "volume" => {
+                state.volume = value
+                    .parse::<u32>()
+                    .ok()
+                    .filter(|percent| *percent <= sink::FULL)
+                    .unwrap_or(sink::FULL);
+            }
             _ => {}
         }
     }
@@ -166,12 +198,14 @@ mod tests {
         let mut store = Store::at(&path);
         store.remember_station("https://example.test/a?x=1");
         store.remember_sort(SortBy::Title, true);
+        store.remember_volume(40);
 
         let mut read_back = Store::at(&path);
         let state = read_back.load();
         assert_eq!(state.station.as_deref(), Some("https://example.test/a?x=1"));
         assert_eq!(state.sort, SortBy::Title);
         assert!(state.descending);
+        assert_eq!(state.volume, 40);
         let _ = std::fs::remove_file(path);
     }
 
@@ -236,6 +270,27 @@ mod tests {
             read_back.load().station.as_deref(),
             Some("https://example.test/second")
         );
+        let _ = std::fs::remove_file(path);
+    }
+
+    /// Scenario: a volume the file cannot mean is full.
+    #[test]
+    fn a_volume_the_file_cannot_mean_is_full() {
+        for line in ["volume=101\n", "volume=-5\n", "volume=loud\n", "volume=\n"] {
+            let path = path("store-bad-volume.conf");
+            std::fs::write(&path, line).expect("cannot write");
+            let mut store = Store::at(&path);
+            assert_eq!(store.load().volume, sink::FULL, "{line:?}");
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+
+    #[test]
+    fn a_volume_below_full_is_kept() {
+        let path = path("store-volume.conf");
+        std::fs::write(&path, "volume=0\n").expect("cannot write");
+        let mut store = Store::at(&path);
+        assert_eq!(store.load().volume, 0);
         let _ = std::fs::remove_file(path);
     }
 
