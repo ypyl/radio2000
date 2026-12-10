@@ -6,96 +6,6 @@ TBD - created by archiving change station-table. Update Purpose after archive.
 
 ## Requirements
 
-### Requirement: The window lists the stations of a playlist
-
-The app SHALL open a playlist file given on the command line and SHALL show its
-stations in the order the file lists them. A line the app cannot read SHALL be
-skipped without losing the rest of the playlist.
-
-#### Scenario: a playlist's stations are listed in its order
-- **WHEN** the app opens a playlist that names three stations
-- **THEN** the window lists those three stations in the same order
-
-#### Scenario: a broken line is skipped, not fatal
-- **WHEN** a playlist holds one line that is not a station
-- **THEN** the other stations are listed
-- **AND** the window still opens
-
-### Requirement: One station is selected, and selecting it plays it
-
-The app SHALL keep exactly one station selected at a time, SHALL start that
-station when the listener selects it, and SHALL mark the playing station in the
-list.
-
-#### Scenario: selecting a station starts it
-- **WHEN** the listener selects a station
-- **THEN** that station's audio plays
-- **AND** the row shows the playing mark
-
-#### Scenario: the playing mark moves
-- **WHEN** the listener selects another station
-- **THEN** the mark leaves the first row
-- **AND** appears on the new one
-
-### Requirement: The playing row shows what the station announces
-
-The app SHALL show the playing station's now-playing title in its row, replacing
-it as the station reports new titles, and SHALL keep the last title when an
-update carries none.
-
-#### Scenario: the playing row follows the station
-- **WHEN** the playing station announces a new title
-- **THEN** its row shows the new title
-- **AND** the rows that are not playing do not change
-
-### Requirement: The list sorts by a column
-
-The app SHALL sort the list by station name or by the station's style when the
-listener asks, and SHALL keep the selection on the same station after sorting.
-Rows with no style sort after the rows that have one, in either direction.
-
-#### Scenario: sorting reorders the list
-- **WHEN** the listener sorts by station name
-- **THEN** the rows appear in that order
-- **AND** the selected station is still the same station
-
-#### Scenario: sorting by style reorders the list
-- **WHEN** the listener sorts by style
-- **THEN** the rows appear in style order
-- **AND** rows with no style are last
-
-### Requirement: The listener moves between stations
-
-The app SHALL start the next or the previous station in the current list order
-when asked, and SHALL wrap at the ends.
-
-#### Scenario: next starts the following station
-- **WHEN** the listener asks for the next station
-- **THEN** the station after the current one plays
-- **AND** at the end of the list the first one plays
-
-### Requirement: The window remembers the station and the sort
-
-The app SHALL select the station that was selected when it last closed, SHALL
-show the list in the sort that was last chosen, and SHALL not start playing by
-itself.
-
-#### Scenario: the window opens on the last station
-- **WHEN** the app starts on a playlist that holds the station selected in the
-  last session
-- **THEN** that station is selected
-- **AND** nothing plays
-
-#### Scenario: the last sort is the sort on screen
-- **WHEN** the last session sorted by a column in a direction
-- **THEN** the window opens with the list in that order
-- **AND** the header shows that column and direction
-
-#### Scenario: a station that left the playlist leaves nothing selected
-- **WHEN** the station remembered from the last session is not in this playlist
-- **THEN** no station is selected
-- **AND** the remembered sort still applies
-
 ### Requirement: State that cannot be read is ignored
 
 The app SHALL open at its defaults when the remembered state is missing,
@@ -141,17 +51,65 @@ a second entry or a directive.
 - **THEN** the playlist holds one entry for that station
 - **AND** the title is shown without the line break
 
-### Requirement: The list shows each station's style
+### Requirement: The stations are cards on a board
 
-The app SHALL show the style a station announces or the style its directory gives
+The window SHALL show each station of the playlist as a card, SHALL lay the cards
+out in the playlist's order, and SHALL show on each card the station's name and
+style. The card of the station that is playing SHALL also show what it is
+playing.
+
+#### Scenario: a playlist's stations are cards in its order
+- **WHEN** the app opens a playlist of seven stations
+- **THEN** the window shows seven cards
+- **AND** they run left to right and then down in the playlist's order
+
+#### Scenario: the playing card says what is playing
+- **WHEN** a station starts playing
+- **THEN** its card shows the now-playing title, the codec, the bitrate, the
+  sample rate, the channel layout and how long it has been playing
+
+### Requirement: A card plays and pauses its station
+
+The app SHALL start a station when its card is pressed, SHALL stop the sound when
+the card of the playing station is pressed, and SHALL start it again at live when
+it is pressed once more.
+
+#### Scenario: pressing a card plays that station
+- **WHEN** the listener presses a card
+- **THEN** that station plays
+- **AND** its card is the one marked as playing
+
+#### Scenario: pressing the playing card pauses and plays it again
+- **WHEN** the listener presses the card of the station that is playing
+- **THEN** the sound stops and the card says it is paused
+- **AND** pressing it again plays the station at live
+
+### Requirement: A card shows the station's style
+
+The app SHALL show the style a station announced or the style its directory gave
 it, and SHALL keep that style for the next session.
 
-#### Scenario: a style a station announces appears in its row
+#### Scenario: a style a station announces appears on its card
 - **WHEN** a station that announces a style starts playing
-- **THEN** its row shows that style
+- **THEN** its card shows that style
 - **AND** the style is still there after the app is started again
 
 #### Scenario: a station with no known style shows nothing
 - **WHEN** a station has announced no style and its directory gave none
-- **THEN** its style cell is empty
+- **THEN** its card shows no style
 - **AND** the station still plays
+
+### Requirement: The window remembers the station
+
+The app SHALL open with the station that was playing or selected when it last
+closed highlighted, and SHALL NOT start it by itself.
+
+#### Scenario: the window opens on the last station
+- **WHEN** the app starts on a playlist that holds the station selected in the
+  last session
+- **THEN** that station's card is marked
+- **AND** nothing plays
+
+#### Scenario: a station that left the playlist leaves nothing selected
+- **WHEN** the station remembered from the last session is not in this playlist
+- **THEN** no card is marked

@@ -524,6 +524,7 @@ mod tests {
         assert_eq!(state.list().playing(), None, "the station started itself");
     }
 
+    /// Scenario: a station that left the playlist leaves nothing selected.
     #[test]
     fn a_station_that_left_the_playlist_leaves_nothing_selected() {
         let mut store = store("app-restore-missing.conf");
@@ -713,6 +714,7 @@ mod tests {
         assert_eq!(restored.list().style_at(1), Some("Ambient"));
     }
 
+    /// Scenario: a station with no known style shows nothing.
     #[test]
     fn a_station_with_no_known_style_shows_nothing() {
         let mut state = window();
