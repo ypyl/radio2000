@@ -131,6 +131,26 @@ fn names_sort_without_regard_to_case() {
 }
 
 #[test]
+fn selecting_by_address_finds_the_station() {
+    let mut list = three();
+    assert_eq!(list.select_address("https://example.test/b"), Some(2));
+    assert_eq!(list.selected().unwrap().title, "Bravo");
+
+    // An address the list does not hold leaves the selection alone.
+    assert_eq!(list.select_address("https://example.test/gone"), None);
+    assert_eq!(list.selected().unwrap().title, "Bravo");
+}
+
+#[test]
+fn a_sort_round_trips_through_its_column_name() {
+    for sort in [SortBy::Playlist, SortBy::Title, SortBy::Address] {
+        assert_eq!(SortBy::from_column(sort.column()), Some(sort));
+    }
+    assert_eq!(SortBy::from_column("colour"), None);
+    assert_eq!(SortBy::default(), SortBy::Playlist);
+}
+
+#[test]
 fn selecting_by_row_id_finds_the_station() {
     let mut list = three();
     let index = list.select_id("row-2").expect("row-2 exists");

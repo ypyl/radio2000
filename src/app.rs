@@ -9,6 +9,7 @@ use crate::list::{SortBy, StationList, row_id};
 use crate::player::{Event, Player};
 use crate::playlist::Entry;
 use crate::status;
+use crate::store::Store;
 
 /// Everything the window reads and changes.
 pub struct AppState {
@@ -22,6 +23,8 @@ pub struct AppState {
     /// Seconds played before the current connection started.
     base: u64,
     elapsed: u64,
+    /// Where the last session is kept, when the app has a profile.
+    store: Option<Store>,
 }
 
 impl AppState {
@@ -37,6 +40,48 @@ impl AppState {
             format: None,
             base: 0,
             elapsed: 0,
+            store: None,
+        }
+    }
+
+    /// A window that opens on what the last session left behind.
+    ///
+    /// The station is selected and not started, and the sort is the one the
+    /// listener last chose, on the list and on the table's header.
+    pub fn restored(
+        entries: Vec<Entry>,
+        handle: Option<AppHandle<AppState>>,
+        mut store: Store,
+    ) -> Self {
+        let state = store.load();
+        let mut app = AppState::new(entries, handle);
+        app.store = Some(store);
+
+        app.list.sort(state.sort, state.descending);
+        if state.sort == SortBy::Playlist {
+            app.table.clear_sort();
+        } else {
+            let dir = if state.descending {
+                SortDir::Descending
+            } else {
+                SortDir::Ascending
+            };
+            app.table.set_sort(state.sort.column(), dir);
+        }
+
+        if let Some(address) = &state.station
+            && let Some(entry) = app.list.select_address(address)
+        {
+            app.table.select(row_id(entry));
+        }
+        app
+    }
+
+    /// Sorts the list and remembers the sort.
+    pub fn sort(&mut self, by: SortBy, descending: bool) {
+        self.list.sort(by, descending);
+        if let Some(store) = &mut self.store {
+            store.remember_sort(by, descending);
         }
     }
 
@@ -59,6 +104,9 @@ impl AppState {
         let Some(address) = self.list.address_at_entry(entry).map(str::to_string) else {
             return;
         };
+        if let Some(store) = &mut self.store {
+            store.remember_station(&address);
+        }
         self.list.play(entry, None);
         // The table keeps its own highlight; point it at the station that is
         // playing, so Next and Previous do not leave it on an older row.
@@ -165,6 +213,13 @@ impl AppState {
     pub fn table_selection(&self) -> Option<String> {
         self.table.selected().next().map(str::to_string)
     }
+
+    /// The sort the table's header shows, for tests.
+    pub fn table_sort(&self) -> Option<(String, bool)> {
+        self.table
+            .sort()
+            .map(|(column, dir)| (column.to_string(), matches!(dir, SortDir::Descending)))
+    }
 }
 
 fn button(label: &str, key: &str, t: tok::Theme) -> El {
@@ -234,12 +289,8 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         }
     })
     .on_sort(|s: &mut AppState, column: &str, dir: SortDir, _tx| {
-        let by = match column {
-            "station" => SortBy::Title,
-            "address" => SortBy::Address,
-            _ => SortBy::Playlist,
-        };
-        s.list.sort(by, matches!(dir, SortDir::Descending));
+        let by = SortBy::from_column(column).unwrap_or(SortBy::Playlist);
+        s.sort(by, matches!(dir, SortDir::Descending));
     })
     .build(s, &kit);
 
@@ -280,24 +331,125 @@ pub fn open(entries: Vec<Entry>) {
     let spec = AppSpec::new("radio2000", (1000.0, 620.0), || unreachable!(), view);
     let app = App::new(spec);
     let handle = app.handle();
-    app.init(move || AppState::new(entries, Some(handle.clone())))
-        .run();
+    app.init(move || match Store::in_profile() {
+        Some(store) => AppState::restored(entries, Some(handle.clone()), store),
+        None => AppState::new(entries, Some(handle.clone())),
+    })
+    .run();
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
-    fn window() -> AppState {
-        let entries = (0..3)
+    fn entries(count: usize) -> Vec<Entry> {
+        (0..count)
             .map(|i| Entry {
                 title: format!("Station {i}"),
                 address: format!("https://example.test/{i}"),
             })
-            .collect();
-        let mut state = AppState::for_test(entries);
+            .collect()
+    }
+
+    fn window() -> AppState {
+        let mut state = AppState::for_test(entries(3));
         state.play(0);
         state
+    }
+
+    fn store(name: &str) -> Store {
+        std::fs::create_dir_all(".tmp").expect("cannot make .tmp");
+        let path = PathBuf::from(".tmp").join(name);
+        let _ = std::fs::remove_file(&path);
+        Store::at(path)
+    }
+
+    /// Scenario: the window opens on the last station.
+    #[test]
+    fn the_window_opens_on_the_last_station() {
+        let mut store = store("app-restore-station.conf");
+        store.remember_station("https://example.test/1");
+
+        let state = AppState::restored(entries(3), None, store);
+
+        assert_eq!(
+            state.list().selected().map(|entry| entry.address.as_str()),
+            Some("https://example.test/1")
+        );
+        assert_eq!(state.list().playing(), None, "the station started itself");
+        assert_eq!(state.table_selection().as_deref(), Some("row-1"));
+    }
+
+    /// Scenario: the last sort is the sort on screen.
+    #[test]
+    fn the_last_sort_is_the_sort_on_screen() {
+        let mut store = store("app-restore-sort.conf");
+        store.remember_sort(SortBy::Title, true);
+
+        let state = AppState::restored(entries(3), None, store);
+
+        let titles: Vec<String> = (0..state.list().len())
+            .map(|row| state.list().at(row).unwrap().title.clone())
+            .collect();
+        assert_eq!(titles, vec!["Station 2", "Station 1", "Station 0"]);
+        assert_eq!(state.list().sort_key(), (SortBy::Title, true));
+        assert_eq!(state.table_sort(), Some(("station".to_string(), true)));
+    }
+
+    /// Scenario: a station that left the playlist leaves nothing selected.
+    #[test]
+    fn a_station_that_left_the_playlist_leaves_nothing_selected() {
+        let mut store = store("app-restore-missing.conf");
+        store.remember_station("https://example.test/gone");
+        store.remember_sort(SortBy::Address, false);
+
+        let state = AppState::restored(entries(3), None, store);
+
+        assert!(state.list().selected().is_none());
+        assert_eq!(state.table_selection(), None);
+        assert_eq!(state.list().sort_key(), (SortBy::Address, false));
+    }
+
+    /// Scenario: an unreadable state file opens the window at its defaults.
+    #[test]
+    fn an_unreadable_state_file_opens_the_window_at_its_defaults() {
+        std::fs::create_dir_all(".tmp").expect("cannot make .tmp");
+        let path = PathBuf::from(".tmp").join("app-restore-junk.conf");
+        std::fs::write(&path, [0xff, 0xfe, 0x00, 0x01]).expect("cannot write");
+
+        let state = AppState::restored(entries(3), None, Store::at(&path));
+
+        assert!(state.list().selected().is_none());
+        assert_eq!(state.list().sort_key(), (SortBy::Playlist, false));
+        assert!(state.table_sort().is_none());
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn a_sort_choice_is_written_where_the_next_session_reads_it() {
+        let store = store("app-remember-sort.conf");
+        let mut state = AppState::restored(entries(3), None, store);
+        state.sort(SortBy::Address, true);
+
+        let mut read_back = Store::at(".tmp/app-remember-sort.conf");
+        let saved = read_back.load();
+        assert_eq!(saved.sort, SortBy::Address);
+        assert!(saved.descending);
+    }
+
+    #[test]
+    fn a_chosen_station_is_written_where_the_next_session_reads_it() {
+        let store = store("app-remember-station.conf");
+        let mut state = AppState::restored(entries(3), None, store);
+        state.play(2);
+
+        let mut read_back = Store::at(".tmp/app-remember-station.conf");
+        assert_eq!(
+            read_back.load().station.as_deref(),
+            Some("https://example.test/2")
+        );
     }
 
     /// The window has no handle here, so a listen keeps the request id it

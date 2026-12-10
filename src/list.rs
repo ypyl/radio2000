@@ -6,14 +6,36 @@
 use crate::playlist::Entry;
 
 /// What a column can sort by.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SortBy {
     /// The playlist's own order.
+    #[default]
     Playlist,
     /// The station title.
     Title,
     /// The stream address.
     Address,
+}
+
+impl SortBy {
+    /// The column id the window, the store and the sorter share.
+    pub fn column(self) -> &'static str {
+        match self {
+            SortBy::Playlist => "playlist",
+            SortBy::Title => "station",
+            SortBy::Address => "address",
+        }
+    }
+
+    /// The sort a column id names, if the window has such a column.
+    pub fn from_column(column: &str) -> Option<SortBy> {
+        match column {
+            "playlist" => Some(SortBy::Playlist),
+            "station" => Some(SortBy::Title),
+            "address" => Some(SortBy::Address),
+            _ => None,
+        }
+    }
 }
 
 /// The stations, in the order shown, with one selected and at most one playing.
@@ -77,6 +99,21 @@ impl StationList {
     /// Selects a row. Returns the entry index, which the caller plays.
     pub fn select_row(&mut self, row: usize) -> Option<usize> {
         let index = self.entry_at(row)?;
+        self.selected = Some(index);
+        Some(index)
+    }
+
+    /// The entry whose station has this address, if the list holds it.
+    pub fn entry_by_address(&self, address: &str) -> Option<usize> {
+        self.entries
+            .iter()
+            .position(|entry| entry.address == address)
+    }
+
+    /// Selects the station at this address. Rows move when the list is sorted,
+    /// so this is what a remembered station is found by.
+    pub fn select_address(&mut self, address: &str) -> Option<usize> {
+        let index = self.entry_by_address(address)?;
         self.selected = Some(index);
         Some(index)
     }
