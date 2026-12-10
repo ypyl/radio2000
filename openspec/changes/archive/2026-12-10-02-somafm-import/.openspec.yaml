@@ -1,0 +1,4 @@
+schema: spec-driven
+x-level: L2
+goal: "daily-driver: the app keeps your stations and what you were listening to
+  between sessions"

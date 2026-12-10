@@ -13,6 +13,13 @@ use crate::list::SortBy;
 /// The most the app will read from the state file. Anything past it is not state.
 const LIMIT: u64 = 64 * 1024;
 
+/// The app's own directory in the user's profile, or `None` when the profile
+/// is unknown. Everything the app keeps for itself goes here.
+pub fn profile_dir() -> Option<PathBuf> {
+    let appdata = std::env::var_os("APPDATA")?;
+    Some(PathBuf::from(appdata).join("radio2000"))
+}
+
 /// What the last session left behind.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct State {
@@ -34,10 +41,7 @@ pub struct Store {
 impl Store {
     /// The store in the user's profile, or `None` when there is no profile.
     pub fn in_profile() -> Option<Store> {
-        let appdata = std::env::var_os("APPDATA")?;
-        Some(Store::at(
-            PathBuf::from(appdata).join("radio2000").join("state.conf"),
-        ))
+        Some(Store::at(profile_dir()?.join("state.conf")))
     }
 
     /// A store at this path, for a test or an unusual profile.

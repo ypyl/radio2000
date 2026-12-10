@@ -1,0 +1,60 @@
+{
+ "channels": [
+  {
+   "id": "dronezone",
+   "title": "Drone Zone",
+   "genre": "ambient",
+   "description": "trimmed for the test; the real document carries a sentence here",
+   "playlists": [
+    {
+     "url": "https://api.somafm.com/dronezone256.pls",
+     "format": "mp3",
+     "quality": "highest"
+    },
+    {
+     "url": "https://api.somafm.com/dronezone130.pls",
+     "format": "aac",
+     "quality": "highest"
+    },
+    {
+     "url": "https://api.somafm.com/dronezone64.pls",
+     "format": "aacp",
+     "quality": "high"
+    },
+    {
+     "url": "https://api.somafm.com/dronezone32.pls",
+     "format": "aacp",
+     "quality": "low"
+    }
+   ]
+  },
+  {
+   "id": "groovesalad",
+   "title": "Groove Salad",
+   "genre": "ambient|electronic",
+   "description": "trimmed for the test; the real document carries a sentence here",
+   "playlists": [
+    {
+     "url": "https://api.somafm.com/groovesalad256.pls",
+     "format": "mp3",
+     "quality": "highest"
+    },
+    {
+     "url": "https://api.somafm.com/groovesalad130.pls",
+     "format": "aac",
+     "quality": "highest"
+    },
+    {
+     "url": "https://api.somafm.com/groovesalad64.pls",
+     "format": "aacp",
+     "quality": "high"
+    },
+    {
+     "url": "https://api.somafm.com/groovesalad32.pls",
+     "format": "aacp",
+     "quality": "low"
+    }
+   ]
+  }
+ ]
+}

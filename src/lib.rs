@@ -14,6 +14,7 @@ pub mod player;
 pub mod playlist;
 pub mod retry;
 pub mod sink;
+pub mod somafm;
 pub mod status;
 pub mod store;
 pub mod stream;

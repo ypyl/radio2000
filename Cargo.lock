@@ -3026,6 +3026,7 @@ dependencies = [
  "reqwest",
  "rune",
  "rune-kit",
+ "serde_json",
  "symphonia 0.6.1",
 ]
 

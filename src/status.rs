@@ -61,7 +61,7 @@ impl TitleLine {
     /// Takes a raw title from the stream and returns the line to show, if it
     /// changed.
     pub fn update(&mut self, raw: &str) -> Option<&str> {
-        let title = printable(raw);
+        let title = one_line(raw, TITLE_LIMIT);
         if title.is_empty() {
             return None;
         }
@@ -75,18 +75,33 @@ impl TitleLine {
     }
 }
 
-/// Keeps what a terminal can show: no control characters, and a bounded line.
+/// How much of a station's title the now-playing line shows.
+const TITLE_LIMIT: usize = 200;
+
+/// Keeps what one line can hold: no control characters, one space between
+/// words, and a bounded length.
 ///
-/// A station's title is untrusted text from the network, and a raw escape
-/// sequence would rewrite the listener's screen.
-fn printable(raw: &str) -> String {
-    const LIMIT: usize = 200;
-    raw.chars()
-        .filter(|character| !character.is_control())
-        .take(LIMIT)
-        .collect::<String>()
-        .trim()
-        .to_string()
+/// A station's title is untrusted text from the network. A raw escape sequence
+/// would rewrite the listener's screen, and a line break would start a new line
+/// in anything the title is written into, so both become spaces.
+pub(crate) fn one_line(raw: &str, limit: usize) -> String {
+    let spaced: String = raw
+        .chars()
+        .map(|character| {
+            if character.is_control() {
+                ' '
+            } else {
+                character
+            }
+        })
+        .collect();
+    spaced
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .take(limit)
+        .collect()
 }
 
 #[cfg(test)]

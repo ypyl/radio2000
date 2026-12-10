@@ -61,6 +61,15 @@ confirmed yet.
   library tests, one of which renders a frame, in 0.10 s (2026-12-10,
   `cargo test --lib`).
 
+- SomaFM's directory holds 51 channels and the import resolved all 51
+  (2026-12-10, `radio2000 --import somafm` printed `wrote 51 of 51 stations`).
+  The addresses it resolves to are `https://iceN.somafm.com/<id>-<rate>-mp3`, and
+  the first, Beat Blender, played for three seconds at MP3 128 kbps 44100 Hz
+  stereo with a now-playing title (2026-12-10, `--seconds 3 --wav`).
+- `channels.json` is about 58 KB and its playlist addresses live on
+  `api.somafm.com`. Each `.pls` lists four mirrors and `File1` is served, so the
+  first one is enough (2026-12-10, fetched both documents by hand).
+
 ## Generated files
 
 - `Cargo.lock` is written by cargo and committed on purpose: this is a binary,
