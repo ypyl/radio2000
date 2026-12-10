@@ -7,6 +7,7 @@ use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -14,12 +15,25 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
 use crate::error::{Error, Result};
 
+/// The loudest the output plays, as a percentage.
+pub const FULL: u32 = 100;
+
+/// One sample at a volume percentage. Zero is silence and full is unchanged.
+pub fn scale(sample: f32, volume: u32) -> f32 {
+    sample * (volume.min(FULL) as f32 / FULL as f32)
+}
+
 /// A destination for interleaved `f32` samples.
 pub trait Sink {
     /// Prepares the destination for audio at this rate and channel count.
     fn open(&mut self, sample_rate: u32, channels: u16) -> Result<()>;
     /// Writes interleaved samples.
     fn write(&mut self, samples: &[f32]) -> Result<()>;
+    /// Drops whatever is buffered and not yet played.
+    ///
+    /// A device queues ahead, so a pause has to empty that queue: without it the
+    /// sound plays on past the button, and comes back stale.
+    fn flush(&mut self) {}
     /// Closes the destination, flushing whatever is buffered.
     fn finish(&mut self) -> Result<()>;
 }
@@ -27,6 +41,7 @@ pub trait Sink {
 /// Plays to the default output device.
 pub struct CpalSink {
     queue: Arc<Mutex<VecDeque<f32>>>,
+    volume: Arc<AtomicU32>,
     stream: Option<cpal::Stream>,
     sample_rate: u32,
     channels: u16,
@@ -36,6 +51,7 @@ impl Default for CpalSink {
     fn default() -> Self {
         CpalSink {
             queue: Arc::new(Mutex::new(VecDeque::new())),
+            volume: Arc::new(AtomicU32::new(FULL)),
             stream: None,
             sample_rate: 44_100,
             channels: 2,
@@ -47,6 +63,14 @@ impl CpalSink {
     /// A sink that does nothing until `open` picks a device.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A sink that plays at the volume this value holds, shared with the caller.
+    pub fn with_volume(volume: Arc<AtomicU32>) -> Self {
+        CpalSink {
+            volume,
+            ..CpalSink::default()
+        }
     }
 }
 
@@ -71,14 +95,16 @@ impl Sink for CpalSink {
             })?;
 
         let queue = Arc::clone(&self.queue);
+        let volume = Arc::clone(&self.volume);
         let output_channels = usize::from(config.channels());
         let stream = device
             .build_output_stream(
                 config.config(),
                 move |out: &mut [f32], _| {
+                    let level = volume.load(Ordering::Relaxed);
                     let mut queue = queue.lock().unwrap_or_else(|err| err.into_inner());
                     for sample in out.iter_mut() {
-                        *sample = queue.pop_front().unwrap_or(0.0);
+                        *sample = scale(queue.pop_front().unwrap_or(0.0), level);
                     }
                     debug_assert!(out.len().is_multiple_of(output_channels));
                 },
@@ -118,6 +144,13 @@ impl Sink for CpalSink {
             std::thread::sleep(Duration::from_millis(10));
         }
         Ok(())
+    }
+
+    fn flush(&mut self) {
+        self.queue
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .clear();
     }
 
     fn finish(&mut self) -> Result<()> {
@@ -232,6 +265,17 @@ fn wav_header(sample_rate: u32, channels: u16, data_bytes: u32) -> [u8; 44] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Scenario: the volume scales the sound.
+    #[test]
+    fn the_volume_scales_every_sample() {
+        assert_eq!(scale(0.5, FULL), 0.5);
+        assert_eq!(scale(0.5, 50), 0.25);
+        assert_eq!(scale(-0.5, 50), -0.25);
+        assert_eq!(scale(0.5, 0), 0.0);
+        // A percentage past full is full, not a boost.
+        assert_eq!(scale(0.5, 500), 0.5);
+    }
 
     #[test]
     fn the_header_names_the_format() {

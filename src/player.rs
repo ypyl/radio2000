@@ -5,13 +5,13 @@
 //! update carries the request id, so a thread that was already on its way out
 //! cannot overwrite the state of the station that replaced it.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::engine;
 use crate::retry;
-use crate::sink::CpalSink;
+use crate::sink::{self, CpalSink};
 use crate::stream;
 
 /// Everything the worker tells the window.
@@ -46,12 +46,15 @@ pub enum Event {
 
 struct Listen {
     stop: Arc<AtomicBool>,
+    paused: Arc<AtomicBool>,
 }
 
 /// Starts listens and stops the previous one.
 pub struct Player {
     current: Mutex<Option<Listen>>,
     generation: Mutex<u64>,
+    /// The volume every listen plays at, as a percentage.
+    volume: Arc<AtomicU32>,
 }
 
 impl Default for Player {
@@ -59,6 +62,7 @@ impl Default for Player {
         Player {
             current: Mutex::new(None),
             generation: Mutex::new(0),
+            volume: Arc::new(AtomicU32::new(sink::FULL)),
         }
     }
 }
@@ -77,6 +81,7 @@ impl Player {
         F: Fn(Event) + Send + Sync + 'static,
     {
         let stop = Arc::new(AtomicBool::new(false));
+        let paused = Arc::new(AtomicBool::new(false));
         let id = {
             let mut generation = self
                 .generation
@@ -87,6 +92,7 @@ impl Player {
             let mut current = self.current.lock().unwrap_or_else(|err| err.into_inner());
             if let Some(previous) = current.replace(Listen {
                 stop: Arc::clone(&stop),
+                paused: Arc::clone(&paused),
             }) {
                 previous.stop.store(true, Ordering::Relaxed);
             }
@@ -94,6 +100,7 @@ impl Player {
         };
 
         let events = Arc::new(on_event);
+        let volume = Arc::clone(&self.volume);
         std::thread::spawn(move || {
             let attempt = || {
                 let titles = Arc::clone(&events);
@@ -127,12 +134,13 @@ impl Player {
                     }
                 };
 
-                let mut sink = CpalSink::new();
+                let mut sink = CpalSink::with_volume(Arc::clone(&volume));
                 attempt(engine::play_until(
                     station.reader,
                     &mut sink,
                     None,
                     &stop,
+                    &paused,
                     &mut on_progress,
                 ))
             };
@@ -171,6 +179,25 @@ impl Player {
             }
         });
         id
+    }
+
+    /// Pauses or plays the current listen. Nothing happens without one.
+    pub fn set_paused(&self, paused_now: bool) {
+        let current = self.current.lock().unwrap_or_else(|err| err.into_inner());
+        if let Some(listen) = current.as_ref() {
+            listen.paused.store(paused_now, Ordering::Relaxed);
+        }
+    }
+
+    /// Sets the volume every listen plays at, as a percentage.
+    pub fn set_volume(&self, percent: u32) {
+        self.volume
+            .store(percent.min(sink::FULL), Ordering::Relaxed);
+    }
+
+    /// The volume in use, as a percentage.
+    pub fn volume(&self) -> u32 {
+        self.volume.load(Ordering::Relaxed)
     }
 
     /// Stops the current listen, if any.
@@ -225,6 +252,16 @@ mod tests {
             matches!(&decision, retry::Attempt::Dropped(reason) if reason.contains("timed out")),
             "{decision:?} is not a retry"
         );
+    }
+
+    #[test]
+    fn the_volume_is_kept_at_full_and_below() {
+        let player = Player::new();
+        assert_eq!(player.volume(), sink::FULL);
+        player.set_volume(40);
+        assert_eq!(player.volume(), 40);
+        player.set_volume(101);
+        assert_eq!(player.volume(), sink::FULL);
     }
 
     #[test]

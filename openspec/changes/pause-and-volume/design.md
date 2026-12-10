@@ -39,8 +39,9 @@ slider move is heard within one callback, without touching the decoded buffer.
 
 The pause button shows what pressing it does: `Pause` while the station plays,
 `Play` while it is paused. The window keeps the boolean, so the label and the
-action cannot disagree. Pausing with no station playing does nothing, because
-the worker has no listen to pause.
+action cannot disagree. With no station playing there is no listen to silence,
+so pressing it only names the next station's state, and starting a station sets
+it back to playing.
 
 ## What is not here
 

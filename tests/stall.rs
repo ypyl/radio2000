@@ -104,6 +104,7 @@ fn a_silent_stream_is_given_up_on() {
         &mut sink,
         None,
         &AtomicBool::new(false),
+        &AtomicBool::new(false),
         &mut |_| {},
     )
     .expect_err("the silent stream played on");
@@ -145,6 +146,7 @@ fn a_stream_that_keeps_sending_audio_is_not_interrupted() {
         station.reader,
         &mut sink,
         None,
+        &AtomicBool::new(false),
         &AtomicBool::new(false),
         &mut |_| {},
     )
