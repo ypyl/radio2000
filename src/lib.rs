@@ -15,6 +15,7 @@ pub mod playlist;
 pub mod retry;
 pub mod sink;
 pub mod status;
+pub mod store;
 pub mod stream;
 
 pub use error::{Error, Result};

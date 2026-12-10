@@ -5,6 +5,12 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The window opens where you left it.** Close the app with a station selected
+  and a sort chosen, and the next start selects that station (silent until you
+  start it) and sorts the list the same way. It keeps that in
+  `%APPDATA%\radio2000\state.conf`; a file it cannot read is ignored and the
+  window opens at its defaults.
+
 - **A silent station is noticed.** If a station keeps the connection open and
   stops sending sound, the app waits ten seconds and then treats it as dropped:
   the line says it is reconnecting, and the station is started again. Before,

@@ -27,6 +27,10 @@ each time, up to five attempts; the line says `reconnecting in 4s (attempt 3)`
 while it waits. A station that keeps its connection open and sends nothing for
 ten seconds counts as dropped, so dead air becomes a retry instead of silence.
 
+Close the app and open it again and the station you had selected is selected,
+still silent, with the sort you left. That is the whole of what it remembers,
+in `%APPDATA%\radio2000\state.conf`.
+
 The window's layout and its text are checked without a screen: the tests render
 a frame and read the rows and the labels out of it, so `cargo test` covers the
 window.
@@ -104,30 +108,9 @@ Drop:
 
 ## Architecture
 
-```
-src/
-  main.rs            app shell, single instance, tray, media keys
-  ui/                transport bar, playlist table, status line
-  net/
-    fetch.rs         reqwest + rustls, redirects, User-Agent (radio-browser requires one)
-    icy.rs           ICY demuxer: reads icy-metaint, splits audio from metadata blocks,
-                     surfaces StreamTitle
-    playlist.rs      M3U/M3U8, PLS, XSPF, ASX; detects HLS manifests vs plain m3u8 lists
-    hls.rs           m3u8-rs + segment fetch, or ffmpeg fallback
-  audio/
-    decoder.rs       symphonia: mp3, aac/adts, vorbis, opus, flac
-    output.rs        cpal + ring buffer, volume, soft limiter
-    engine.rs        Idle -> Resolving -> Buffering -> Playing -> Stalled
-  stations/
-    somafm.rs        channels.json import
-    radiobrowser.rs  radio-browser.info REST, no key
-    store.rs         .m3u8 on disk (foobar2000/VLC compatible) + history
-```
-
-Crates: `reqwest` (stream, rustls), `symphonia` (mp3, aac), `cpal`, `ringbuf`, `m3u8-rs`, `serde`,
-`rusqlite` or plain JSON, `windows`, `tracing`.
-
-UI framework: undecided, tracked in `docs/decisions.md`.
+`ARCHITECTURE.md` holds the C4 context and container views: what the app is made
+of, what it talks to, and where each part lives. It is the map. `adr/` holds the
+decisions behind it, and `openspec/specs/` holds what it promises.
 
 ## Milestones
 
@@ -135,7 +118,7 @@ UI framework: undecided, tracked in `docs/decisions.md`.
 |---|---|---|
 | M0 (done) | one station address plays from the CLI, ICY metadata split from audio | the risky part: ICY demux, decode, audio out |
 | M1 (done) | `.m3u8` load, table UI, click-to-play, next/prev, live `Now playing` | the UX shape |
-| M2 | status line, reconnect with backoff, stall detection | survives reality |
+| M2 (done) | status line, reconnect with backoff, stall detection | survives reality |
 | M3 | SomaFM import, radio-browser search, multiple playlists, favourites, persistence | daily driver |
 | M4 | tray, media keys, HLS fallback, stream recording | polish |
 
