@@ -1,0 +1,3 @@
+schema: spec-driven
+x-level: L1
+skip_specs: true

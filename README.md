@@ -42,7 +42,7 @@ in `%APPDATA%\radio2000\state.conf`.
 
 The window's layout and its text are checked without a screen: the tests render
 a frame and read the rows and the labels out of it, so `cargo test` covers the
-window.
+window. Its icon lives in `assets/icon/`, with the script that draws it.
 
 SomaFM's stations, with one command:
 
