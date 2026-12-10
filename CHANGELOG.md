@@ -5,6 +5,10 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The volume is remembered.** Set the slider once and the app opens at that
+  volume next time, on every station. A remembered volume that makes no sense
+  opens at full.
+
 - **The window uses a fraction of the memory.** It paints itself instead of
   asking the graphics card to: the whole app went from about 80 MB of private
   memory while playing to about 25 MB, which is foobar2000's neighbourhood. The

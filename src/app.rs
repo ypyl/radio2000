@@ -63,6 +63,9 @@ impl AppState {
         let state = store.load();
         let mut app = AppState::new(entries, handle);
         app.store = Some(store);
+        // Set directly, so opening the window does not write the file back.
+        app.volume = state.volume.min(sink::FULL);
+        app.player.set_volume(app.volume);
 
         app.list.sort(state.sort, state.descending);
         if state.sort == SortBy::Playlist {
@@ -108,6 +111,9 @@ impl AppState {
     pub fn set_volume(&mut self, percent: u32) {
         self.volume = percent.min(sink::FULL);
         self.player.set_volume(self.volume);
+        if let Some(store) = &mut self.store {
+            store.remember_volume(self.volume);
+        }
     }
 
     /// The output volume, as a percentage.
@@ -577,6 +583,28 @@ mod tests {
         state.play(1);
 
         assert!(!state.is_paused(), "the new station started paused");
+    }
+
+    /// Scenario: the window opens at the volume you left it.
+    #[test]
+    fn the_window_opens_at_the_volume_you_left_it() {
+        let mut store = store("app-restore-volume.conf");
+        store.remember_volume(35);
+
+        let state = AppState::restored(entries(3), None, store);
+
+        assert_eq!(state.volume(), 35);
+        assert_eq!(state.player_volume(), 35, "the worker was left at full");
+    }
+
+    #[test]
+    fn moving_the_slider_writes_the_volume() {
+        let store = store("app-remember-volume.conf");
+        let mut state = AppState::restored(entries(3), None, store);
+        state.set_volume(30);
+
+        let mut read_back = Store::at(".tmp/app-remember-volume.conf");
+        assert_eq!(read_back.load().volume, 30);
     }
 
     /// Scenario: the volume is kept for the next station.

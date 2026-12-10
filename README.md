@@ -29,7 +29,8 @@ ten seconds counts as dropped, so dead air becomes a retry instead of silence.
 
 Pause silences the station without dropping it, and freezes the listening time;
 Play comes back at live rather than where it stopped. The slider beside it sets
-the volume from silent to full, and the volume stays when you change station.
+the volume from silent to full, and the volume stays when you change station and
+when you start the app again.
 
 Close the app and open it again and the station you had selected is selected,
 still silent, with the sort you left. That is the whole of what it remembers,
