@@ -1,0 +1,78 @@
+# Design
+
+The window's visual language. `src/app.rs` holds `chrome()`, which is where every
+colour and the kit come from; this file says why they are those.
+
+## Roles
+
+| Role | Value | Used for |
+|---|---|---|
+| Window background | `tok::theme` `bg` (`#F0F1F4` light) | The whole window, and the list's surface |
+| Control surface | `card` (white) | Standard buttons |
+| Hairline | `card_border` (10% ink) | Standard buttons |
+| Ink | `text` | Labels and station names |
+| Muted ink | `text_muted` | Column headers, styles, addresses that are gone |
+| Hover | `hover` (7% ink) | Any control under the pointer |
+| Press | `press` (12% ink) | A control being pressed, and a selected row |
+| Accent | the kit's accent blue | The one primary action, and the playing mark |
+
+## Buttons
+
+Two kinds, no others:
+
+- **Primary**: the accent fill with white ink. Exactly one per screen, and it is
+  the action the window exists for: `Pause` / `Play`.
+- **Standard**: the control surface, a hairline border, ink text. Everything
+  else: `Previous`, `Next`.
+
+Both are 32 px tall, 6 px radius, 14 px of side padding, and carry a hover
+overlay and a press overlay. Neither is ever a flat grey slab with no state: a
+control that does not answer the pointer does not look like a control.
+
+The label is the action, not the state: the button says `Pause` while the station
+plays and `Play` while it is paused.
+
+## The board
+
+- Every station is a card, five to a line, in the playlist's order.
+- A card is a control, so it is a control surface: the card white, a hairline
+  border, a hover and a press overlay. It is never a flat grey block.
+- The playing card is the one card that looks different: the surface steps to
+  the press tint, the border takes the accent, and a `▶` sits beside its name.
+  A paused station shows `❚❚` and says `paused` on its note line.
+- A card carries its station's own facts: name and style always, and for the
+  playing card the now-playing title, the format line and the listening time.
+  Information about a station belongs on that station's card, not in a bar at the
+  bottom of the window that the reader has to match up.
+- Cards fill the window's width evenly, so the last line has the same card widths
+  as the first.
+
+## The volume
+
+A vertical rail on the left of the window, with its level under it. The track is
+neutral, the part that is set is the accent, and the whole rail is the target:
+click it or drag it. It is the only control in the window that is not a card.
+
+## Rules
+
+1. One accent per screen: the playing card's border and mark, and the level on
+   the rail. Nothing else takes it.
+2. Colour never carries a state on its own. A row that is playing has a mark; a
+   row that is selected has a surface; a button that is pressed changes its fill.
+3. States are instant on cards, so nothing trails the pointer.
+4. A new surface, ink or state comes from `chrome()` and is written into this
+   file. Two controls disagreeing is a bug in this file, not in a widget.
+
+## Sources
+
+- [Color in Windows](https://learn.microsoft.com/en-us/windows/apps/design/style/color):
+  accent used sparingly, for state and emphasis; colour is not the only
+  differentiator (checked 2026-12-10).
+- [Buttons](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons):
+  one or two actions at a time, short verb labels, clear purpose and state
+  (checked 2026-12-10).
+- [Fluent 2](https://fluent2.microsoft.design/), the current Microsoft design
+  system. Fluent 2's list views use a neutral selected surface with an accent
+  indicator.
+- Material sliders: the inactive track is neutral and only the passed part takes
+  the emphasis colour.

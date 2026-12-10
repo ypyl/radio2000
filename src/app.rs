@@ -1,25 +1,31 @@
-//! The window: a playlist, one selected station, and its now-playing line.
+//! The window: a board of station cards, with the volume rail beside it.
 
 use rune::tok::{self, type_};
-use rune::{App, AppHandle, AppSpec, Cx, El, Tx, col, el, row, text};
-use rune_kit::{Cell, Kit, Slider, SortDir, Table, TableColumn, TableState};
+use rune::{App, AppHandle, AppSpec, Color, Cx, El, Tx, col, el, row, text};
 
 use crate::engine::StreamFormat;
-use crate::list::{SortBy, StationList, row_id};
+use crate::list::{StationList, row_id};
 use crate::player::{Event, Player};
 use crate::playlist::Entry;
 use crate::sink;
 use crate::status;
 use crate::store::Store;
 
+/// How many cards fit on one line of the board.
+const COLUMNS: usize = 5;
+/// The height of one card, in points.
+const CARD: f32 = 92.0;
+
 /// Everything the window reads and changes.
 pub struct AppState {
     list: StationList,
-    table: TableState,
     player: Player,
     handle: Option<AppHandle<AppState>>,
     play_id: u64,
-    status: Option<String>,
+    /// The sentence to show on a card whose station failed, by entry.
+    failure: Option<(usize, String)>,
+    /// The reconnect message, shown on the playing card.
+    reconnecting: Option<String>,
     format: Option<StreamFormat>,
     /// Seconds played before the current connection started.
     base: u64,
@@ -37,11 +43,11 @@ impl AppState {
     pub fn new(entries: Vec<Entry>, handle: Option<AppHandle<AppState>>) -> Self {
         AppState {
             list: StationList::new(entries),
-            table: TableState::new().key("stations"),
             player: Player::new(),
             handle,
             play_id: 0,
-            status: None,
+            failure: None,
+            reconnecting: None,
             format: None,
             base: 0,
             elapsed: 0,
@@ -51,10 +57,8 @@ impl AppState {
         }
     }
 
-    /// A window that opens on what the last session left behind.
-    ///
-    /// The station is selected and not started, and the sort is the one the
-    /// listener last chose, on the list and on the table's header.
+    /// A window that opens on what the last session left behind: the station
+    /// it was on, the volume, and every style it had learned.
     pub fn restored(
         entries: Vec<Entry>,
         handle: Option<AppHandle<AppState>>,
@@ -66,81 +70,13 @@ impl AppState {
         // Set directly, so opening the window does not write the file back.
         app.volume = state.volume.min(sink::FULL);
         app.player.set_volume(app.volume);
-
         for (address, style) in &state.styles {
             app.list.set_style(address, style);
         }
-        app.list.sort(state.sort, state.descending);
-        if state.sort == SortBy::Playlist {
-            app.table.clear_sort();
-        } else {
-            let dir = if state.descending {
-                SortDir::Descending
-            } else {
-                SortDir::Ascending
-            };
-            app.table.set_sort(state.sort.column(), dir);
-        }
-
-        if let Some(address) = &state.station
-            && let Some(entry) = app.list.select_address(address)
-        {
-            app.table.select(row_id(entry));
+        if let Some(address) = &state.station {
+            app.list.select_address(address);
         }
         app
-    }
-
-    /// Keeps the style a station announced, on its row and for the next session.
-    fn learn_style(&mut self, style: &str) {
-        let Some(address) = self.list.playing_address().map(str::to_string) else {
-            return;
-        };
-        self.list.set_style(&address, style);
-        if let Some(store) = &mut self.store {
-            store.remember_style(&address, style);
-        }
-    }
-
-    /// Stops or resumes the sound, and says which the button will do next.
-    pub fn toggle_pause(&mut self) {
-        self.paused = !self.paused;
-        self.player.set_paused(self.paused);
-    }
-
-    /// Whether the sound is stopped.
-    pub fn is_paused(&self) -> bool {
-        self.paused
-    }
-
-    /// What the transport button offers: the action, not the state.
-    pub fn pause_label(&self) -> &'static str {
-        if self.paused {
-            "▶ Play"
-        } else {
-            "❚❚ Pause"
-        }
-    }
-
-    /// Sets the output volume, as a percentage.
-    pub fn set_volume(&mut self, percent: u32) {
-        self.volume = percent.min(sink::FULL);
-        self.player.set_volume(self.volume);
-        if let Some(store) = &mut self.store {
-            store.remember_volume(self.volume);
-        }
-    }
-
-    /// The output volume, as a percentage.
-    pub fn volume(&self) -> u32 {
-        self.volume
-    }
-
-    /// Sorts the list and remembers the sort.
-    pub fn sort(&mut self, by: SortBy, descending: bool) {
-        self.list.sort(by, descending);
-        if let Some(store) = &mut self.store {
-            store.remember_sort(by, descending);
-        }
     }
 
     /// A window state that starts nothing, for tests.
@@ -148,16 +84,7 @@ impl AppState {
         Self::new(entries, None)
     }
 
-    fn step(&mut self, forward: bool, tx: &mut Tx) {
-        if let Some(entry) = self.list.step(forward) {
-            self.play(entry);
-            // The next station can be outside the visible rows; bring it in, or
-            // the buttons look like they did nothing.
-            self.table.reveal(row_id(entry), tx);
-        }
-    }
-
-    /// Starts a station and points the window's updates at its events.
+    /// Starts a station.
     pub fn play(&mut self, entry: usize) {
         let Some(address) = self.list.address_at_entry(entry).map(str::to_string) else {
             return;
@@ -168,10 +95,8 @@ impl AppState {
         self.list.play(entry, None);
         // A station starts playing, even when the one before it was paused.
         self.paused = false;
-        // The table keeps its own highlight; point it at the station that is
-        // playing, so Next and Previous do not leave it on an older row.
-        self.table.select(row_id(entry));
-        self.status = None;
+        self.failure = None;
+        self.reconnecting = None;
         self.format = None;
         self.base = 0;
         self.elapsed = 0;
@@ -184,6 +109,19 @@ impl AppState {
             let handle = handle.clone();
             handle.update_if(move |s: &mut AppState, _tx| s.apply(event));
         });
+    }
+
+    /// What a click on a card does: play that station, or stop and resume it
+    /// when it is the one already playing.
+    pub fn press_row(&mut self, row: usize) {
+        let Some(entry) = self.list.entry_at(row) else {
+            return;
+        };
+        if self.list.playing() == Some(entry) {
+            self.toggle_pause();
+        } else {
+            self.play(entry);
+        }
     }
 
     /// Applies one worker event, ignoring a listen that was already replaced.
@@ -218,7 +156,8 @@ impl AppState {
                 // A reconnect starts the play loop's count again at one, so the
                 // time already listened is carried into the new count.
                 self.base = self.elapsed;
-                self.status = None;
+                self.reconnecting = None;
+                self.failure = None;
                 true
             }
             Event::Tick { seconds, .. } => {
@@ -232,35 +171,100 @@ impl AppState {
             Event::Reconnecting {
                 attempt, seconds, ..
             } => {
-                self.status = Some(status::reconnecting(attempt, seconds));
+                self.reconnecting = Some(status::reconnecting(attempt, seconds));
                 true
             }
             Event::Failed { message, .. } => {
+                let entry = self.list.playing();
                 self.list.stop();
                 self.format = None;
                 self.base = 0;
                 self.elapsed = 0;
-                self.status = Some(message);
+                self.reconnecting = None;
+                self.failure = entry.map(|entry| (entry, message));
                 true
             }
         }
     }
 
-    /// The line under the list: a failure, or what is playing and for how long.
-    pub fn line_text(&self) -> String {
-        if let Some(status) = &self.status {
-            return status.clone();
+    /// Keeps the style a station announced, on its card and for the next session.
+    fn learn_style(&mut self, style: &str) {
+        let Some(address) = self.list.playing_address().map(str::to_string) else {
+            return;
+        };
+        self.list.set_style(&address, style);
+        if let Some(store) = &mut self.store {
+            store.remember_style(&address, style);
         }
-        match self.format {
-            Some(format) => status::playing(
-                self.list.codec(),
-                self.list.bitrate(),
-                format.sample_rate,
-                format.channels,
-                self.elapsed,
-            ),
-            None => String::new(),
+    }
+
+    /// Stops or resumes the sound.
+    pub fn toggle_pause(&mut self) {
+        self.paused = !self.paused;
+        self.player.set_paused(self.paused);
+    }
+
+    /// Whether the sound is stopped.
+    pub fn is_paused(&self) -> bool {
+        self.paused
+    }
+
+    /// Sets the output volume, as a percentage.
+    pub fn set_volume(&mut self, percent: u32) {
+        self.volume = percent.min(sink::FULL);
+        self.player.set_volume(self.volume);
+        if let Some(store) = &mut self.store {
+            store.remember_volume(self.volume);
         }
+    }
+
+    /// The output volume, as a percentage.
+    pub fn volume(&self) -> u32 {
+        self.volume
+    }
+
+    /// The volume the audio worker holds, for tests.
+    pub fn player_volume(&self) -> u32 {
+        self.player.volume()
+    }
+
+    /// The third line of a card: what is happening to its station, if anything.
+    pub fn card_note(&self, row: usize) -> String {
+        let Some(entry) = self.list.entry_at(row) else {
+            return String::new();
+        };
+        if let Some((failed, message)) = &self.failure
+            && *failed == entry
+        {
+            return message.clone();
+        }
+        if !self.list.is_playing(row) {
+            return String::new();
+        }
+        if let Some(message) = &self.reconnecting {
+            return message.clone();
+        }
+        if self.paused {
+            return "paused".to_string();
+        }
+        self.list.now_playing().unwrap_or_default().to_string()
+    }
+
+    /// The fourth line of a playing card: its format and the listening time.
+    pub fn card_facts(&self, row: usize) -> String {
+        if !self.list.is_playing(row) {
+            return String::new();
+        }
+        let Some(format) = self.format else {
+            return String::new();
+        };
+        status::playing(
+            self.list.codec(),
+            self.list.bitrate(),
+            format.sample_rate,
+            format.channels,
+            self.elapsed,
+        )
     }
 
     /// Moves the selection without starting anything, for the headless test.
@@ -272,149 +276,173 @@ impl AppState {
     pub fn list(&self) -> &StationList {
         &self.list
     }
+}
 
-    /// The id the table shows as selected, for tests.
-    pub fn table_selection(&self) -> Option<String> {
-        self.table.selected().next().map(str::to_string)
-    }
+/// The window's colours and the kit its controls are built from.
+///
+/// Every surface, ink and state colour the window uses comes from here, so two
+/// controls cannot disagree. The rules live in `DESIGN.md`.
+struct Chrome {
+    t: tok::Theme,
+    /// The one colour that means "interactive": the playing mark and the volume
+    /// level.
+    accent: Color,
+}
 
-    /// The volume the audio worker holds, for tests.
-    pub fn player_volume(&self) -> u32 {
-        self.player.volume()
-    }
-
-    /// The sort the table's header shows, for tests.
-    pub fn table_sort(&self) -> Option<(String, bool)> {
-        self.table
-            .sort()
-            .map(|(column, dir)| (column.to_string(), matches!(dir, SortDir::Descending)))
+fn chrome(dark: bool) -> Chrome {
+    Chrome {
+        t: tok::theme(dark),
+        accent: tok::accent(0, dark),
     }
 }
 
-fn button(label: &str, key: &str, t: tok::Theme) -> El {
-    el().key(key)
-        .h(34.0)
-        .px(14.0)
-        .center()
-        .radius(8.0)
-        .fill(t.control_off)
-        .child(text(label).font(type_::LABEL).color(t.text))
-}
+/// One station's card.
+///
+/// A card is a button in everything but name: it plays its station, and pressing
+/// it again pauses or resumes it. It carries that station's own facts, because
+/// this window has no other place to put them.
+fn card(s: &AppState, at: usize, c: &Chrome) -> El {
+    let Some(entry) = s.list.entry_at(at) else {
+        return el();
+    };
+    let playing = s.list.is_playing(at);
+    let fill = if playing { c.t.press } else { c.t.card };
+    let border = if playing { c.accent } else { c.t.card_border };
+    let mark = if playing {
+        if s.is_paused() { "❚❚" } else { "▶" }
+    } else {
+        ""
+    };
+    let note = s.card_note(at);
+    let facts = s.card_facts(at);
 
-/// Builds the window from the list.
-pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
-    let dark = cx.system_dark();
-    let t = tok::theme(dark);
-    let mut kit = Kit::neutral(dark);
-    // Hovering must not leave a trail: with the kit's eased exit curve, a fast
-    // pointer down the list leaves several rows tinted at once. rune-kit paints
-    // the row's hover fill itself and has no switch, so the curves are what we
-    // own here. Instant in both directions, so only the row under the pointer
-    // is ever tinted.
-    kit.motion.hover = Some((rune::Anim::INSTANT, rune::Anim::INSTANT));
-
-    let table = Table::new(
-        |s: &AppState| &s.table,
-        |s: &mut AppState| &mut s.table,
-        |s: &AppState| s.list.len(),
-        |s: &AppState, row: usize| row_id(s.list.entry_at(row).unwrap_or_default()).into(),
-    )
-    .column(TableColumn::new("playing", "").width(26.0))
-    .column(
-        TableColumn::new("station", "Station")
-            .flex(2.0)
-            .min(170.0)
-            .sortable(),
-    )
-    .column(
-        TableColumn::new("style", "Style")
-            .flex(1.0)
-            .min(100.0)
-            .sortable(),
-    )
-    .column(TableColumn::new("now", "Now playing").flex(3.0).min(200.0))
-    .column(TableColumn::new("codec", "Codec").width(84.0))
-    .column(TableColumn::new("kbps", "Bitrate").width(84.0))
-    .cell(move |s: &AppState, row: usize, column: &str| {
-        let playing = s.list.is_playing(row);
-        match column {
-            "playing" => Cell::text(if playing { "▶" } else { "" }),
-            "station" => match s.list.entry_at(row) {
-                Some(entry) => Cell::el(el().key(row_id(entry)).child(
-                    text(s.list.title_at(row).unwrap_or_default()).color(tok::theme(dark).text),
-                )),
-                None => Cell::text(""),
-            },
-            "style" => Cell::text(s.list.style_at(row).unwrap_or_default()).muted(),
-            "now" if playing => Cell::text(s.list.now_playing().unwrap_or_default()),
-            "codec" if playing => Cell::text(s.list.codec().unwrap_or_default()).mono(),
-            "kbps" if playing => Cell::text(
-                s.list
-                    .bitrate()
-                    .map(|kbps| format!("{kbps} kbps"))
-                    .unwrap_or_default(),
-            )
-            .mono(),
-            _ => Cell::text(""),
-        }
-    })
-    .on_select(|s: &mut AppState, id: &str, _tx| {
-        if let Some(entry) = s.list.select_id(id) {
-            s.play(entry);
-        }
-    })
-    .on_sort(|s: &mut AppState, column: &str, dir: SortDir, _tx| {
-        let by = SortBy::from_column(column).unwrap_or(SortBy::Playlist);
-        s.sort(by, matches!(dir, SortDir::Descending));
-    })
-    .build(s, &kit);
-
-    let status = s.line_text();
-    let sub = text(format!("{} stations", s.list.len()))
-        .font(type_::LABEL)
-        .color(t.text_secondary);
-
-    col()
+    let mut body = col()
         .w_full()
-        .h_full()
-        .min_h(0.0)
-        .gap(10.0)
-        .padding(14.0)
-        .fill(t.bg)
+        .min_w(0.0)
+        .gap(1.0)
         .child(
             row()
                 .w_full()
-                .gap(10.0)
-                .child(text("radio2000").font(type_::TITLE).color(t.text))
-                .child(sub)
-                .child(el().grow(1.0))
+                .gap(6.0)
+                .center_y()
                 .child(
-                    button(s.pause_label(), "pause", t)
-                        .on_press(|s: &mut AppState, _tx: &mut Tx| s.toggle_pause()),
+                    text(s.list.title_at(at).unwrap_or_default())
+                        .font(type_::LABEL)
+                        .color(c.t.text)
+                        .truncate()
+                        .grow(1.0)
+                        .min_w(0.0),
                 )
-                .child(
-                    button("◀ Previous", "prev", t)
-                        .on_press(|s: &mut AppState, tx: &mut Tx| s.step(false, tx)),
-                )
-                .child(
-                    button("Next ▶", "next", t)
-                        .on_press(|s: &mut AppState, tx: &mut Tx| s.step(true, tx)),
-                )
-                .child(
-                    Slider::new("volume", s.volume as f32)
-                        .range(0.0..=100.0)
-                        .step(1.0)
-                        .label("Volume")
-                        .value_text(format!("{}%", s.volume))
-                        .width(120.0)
-                        .on_change(|s: &mut AppState, value, _done| {
-                            s.set_volume(value.round() as u32);
-                        })
-                        .build(&kit),
-                ),
+                .child(text(mark).font(type_::LABEL).color(c.accent)),
         )
-        .child(table.grow(1.0).min_h(0.0))
-        .child(text(status).font(type_::LABEL).color(t.text_secondary))
+        .child(
+            text(s.list.style_at(at).unwrap_or_default())
+                .font(type_::LABEL)
+                .color(c.t.text_secondary)
+                .truncate(),
+        );
+    if !note.is_empty() {
+        body = body.child(text(note).font(type_::LABEL).color(c.t.text).truncate());
+    }
+    if !facts.is_empty() {
+        body = body.child(
+            text(facts)
+                .font(type_::LABEL)
+                .color(c.t.text_secondary)
+                .truncate(),
+        );
+    }
+
+    el().key(row_id(entry))
+        .grow(1.0)
+        .min_w(0.0)
+        .h(CARD)
+        .padding(10.0)
+        .radius(8.0)
+        .fill(fill)
+        .border(if playing { 1.5 } else { 1.0 }, border)
+        .hover(c.t.hover)
+        .press(c.t.press)
+        .on_press(move |s: &mut AppState, _tx: &mut Tx| s.press_row(at))
+        .child(body)
+}
+
+/// The stations, as cards, in the playlist's order, five to a line.
+fn board(s: &AppState, c: &Chrome) -> El {
+    let mut board = col().w_full().min_h(0.0).gap(8.0);
+    let count = s.list.len();
+    let mut start = 0;
+    while start < count {
+        let end = (start + COLUMNS).min(count);
+        let mut line = row().w_full().min_h(0.0).gap(8.0);
+        for row in start..end {
+            line = line.child(card(s, row, c));
+        }
+        // Keep the last line's cards as wide as every other line's.
+        for _ in end..start + COLUMNS {
+            line = line.child(el().grow(1.0).min_w(0.0));
+        }
+        board = board.child(line);
+        start = end;
+    }
+    board
+}
+
+/// The volume, as a vertical rail on the left of the window.
+fn volume_rail(volume: u32, c: &Chrome) -> El {
+    const WIDTH: f32 = 10.0;
+    const HEIGHT: f32 = 220.0;
+    let level = f64::from(volume) / 100.0;
+    el().w(52.0).h_full().center().child(
+        col()
+            .gap(8.0)
+            .center()
+            .child(
+                col()
+                    .key("volume")
+                    .w(WIDTH)
+                    .h(HEIGHT)
+                    .radius(WIDTH / 2.0)
+                    .fill(c.t.control_track)
+                    .role("slider")
+                    .label("Volume")
+                    .range_value(f64::from(volume), 0.0, 100.0)
+                    .on_drag(move |s: &mut AppState, drag, _tx| {
+                        if drag.h <= 0.0 {
+                            return;
+                        }
+                        // The top of the rail is full volume.
+                        let level = (1.0 - drag.y / drag.h).clamp(0.0, 1.0);
+                        s.set_volume((level * 100.0).round() as u32);
+                    })
+                    .justify_end()
+                    .child(
+                        el().w(WIDTH)
+                            .h((HEIGHT as f64 * level) as f32)
+                            .radius(WIDTH / 2.0)
+                            .fill(c.accent),
+                    ),
+            )
+            .child(
+                text(format!("{volume}%"))
+                    .font(type_::LABEL)
+                    .color(c.t.text_secondary),
+            ),
+    )
+}
+
+/// Builds the window.
+pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
+    let c = chrome(cx.system_dark());
+    row()
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .gap(14.0)
+        .padding(14.0)
+        .fill(c.t.bg)
+        .child(volume_rail(s.volume, &c))
+        .child(board(s, &c).grow(1.0).min_h(0.0))
 }
 
 /// The window icon: a broadcast dot and two arcs, drawn by `assets/icon/make_icon.py`.
@@ -467,6 +495,20 @@ mod tests {
         Store::at(path)
     }
 
+    /// The window has no handle here, so a listen keeps the request id it
+    /// starts with: zero, which is what these events carry.
+    fn started(state: &mut AppState) {
+        state.apply(Event::Started {
+            id: 0,
+            name: Some("Station 0".into()),
+            codec: Some("MP3".into()),
+            bitrate: Some("128".into()),
+            genre: Some("Ambient".into()),
+            sample_rate: 44_100,
+            channels: 2,
+        });
+    }
+
     /// Scenario: the window opens on the last station.
     #[test]
     fn the_window_opens_on_the_last_station() {
@@ -480,23 +522,6 @@ mod tests {
             Some("https://example.test/1")
         );
         assert_eq!(state.list().playing(), None, "the station started itself");
-        assert_eq!(state.table_selection().as_deref(), Some("row-1"));
-    }
-
-    /// Scenario: the last sort is the sort on screen.
-    #[test]
-    fn the_last_sort_is_the_sort_on_screen() {
-        let mut store = store("app-restore-sort.conf");
-        store.remember_sort(SortBy::Title, true);
-
-        let state = AppState::restored(entries(3), None, store);
-
-        let titles: Vec<String> = (0..state.list().len())
-            .map(|row| state.list().at(row).unwrap().title.clone())
-            .collect();
-        assert_eq!(titles, vec!["Station 2", "Station 1", "Station 0"]);
-        assert_eq!(state.list().sort_key(), (SortBy::Title, true));
-        assert_eq!(state.table_sort(), Some(("station".to_string(), true)));
     }
 
     /// Scenario: a station that left the playlist leaves nothing selected.
@@ -504,13 +529,10 @@ mod tests {
     fn a_station_that_left_the_playlist_leaves_nothing_selected() {
         let mut store = store("app-restore-missing.conf");
         store.remember_station("https://example.test/gone");
-        store.remember_sort(SortBy::Style, false);
 
         let state = AppState::restored(entries(3), None, store);
 
         assert!(state.list().selected().is_none());
-        assert_eq!(state.table_selection(), None);
-        assert_eq!(state.list().sort_key(), (SortBy::Style, false));
     }
 
     /// Scenario: an unreadable state file opens the window at its defaults.
@@ -523,21 +545,8 @@ mod tests {
         let state = AppState::restored(entries(3), None, Store::at(&path));
 
         assert!(state.list().selected().is_none());
-        assert_eq!(state.list().sort_key(), (SortBy::Playlist, false));
-        assert!(state.table_sort().is_none());
+        assert_eq!(state.volume(), 100);
         let _ = std::fs::remove_file(path);
-    }
-
-    #[test]
-    fn a_sort_choice_is_written_where_the_next_session_reads_it() {
-        let store = store("app-remember-sort.conf");
-        let mut state = AppState::restored(entries(3), None, store);
-        state.sort(SortBy::Style, true);
-
-        let mut read_back = Store::at(".tmp/app-remember-sort.conf");
-        let saved = read_back.load();
-        assert_eq!(saved.sort, SortBy::Style);
-        assert!(saved.descending);
     }
 
     #[test]
@@ -553,29 +562,55 @@ mod tests {
         );
     }
 
-    /// The window has no handle here, so a listen keeps the request id it
-    /// starts with: zero, which is what these events carry.
-    fn started(state: &mut AppState) {
-        state.apply(Event::Started {
-            id: 0,
-            name: Some("Station 0".into()),
-            codec: Some("MP3".into()),
-            bitrate: Some("128".into()),
-            genre: Some("Ambient".into()),
-            sample_rate: 44_100,
-            channels: 2,
-        });
+    /// Scenario: pressing a card plays that station.
+    #[test]
+    fn clicking_a_card_plays_it() {
+        let mut state = window();
+        assert_eq!(state.list().playing(), Some(0));
+
+        state.press_row(2);
+
+        assert_eq!(state.list().playing(), Some(2));
+        assert_eq!(state.list().selected_row(), Some(2));
     }
 
-    /// Scenario: the status line names the playing station's format.
+    /// Scenario: pressing the playing card pauses and plays it again.
     #[test]
-    fn the_window_shows_the_format_of_the_playing_station() {
+    fn clicking_the_playing_card_pauses_and_resumes_it() {
+        let mut state = window();
+        assert!(!state.is_paused());
+
+        state.press_row(0);
+        assert!(state.is_paused(), "the second press did not pause");
+        assert_eq!(state.card_note(0), "paused");
+
+        state.press_row(0);
+        assert!(!state.is_paused(), "the third press did not resume");
+    }
+
+    #[test]
+    fn a_new_station_plays_even_when_the_last_one_was_paused() {
+        let mut state = window();
+        state.press_row(0);
+        assert!(state.is_paused());
+
+        state.press_row(1);
+
+        assert!(!state.is_paused(), "the new station started paused");
+        assert_eq!(state.list().playing(), Some(1));
+    }
+
+    /// Scenario: the playing card says what is playing.
+    #[test]
+    fn the_playing_card_shows_the_format_and_the_time() {
         let mut state = window();
         started(&mut state);
+
         assert_eq!(
-            state.line_text(),
+            state.card_facts(0),
             "MP3 | 128 kbps | 44100 Hz | stereo | 00:00:00"
         );
+        assert_eq!(state.card_facts(1), "");
     }
 
     /// Scenario: the listening time starts again with a new station.
@@ -584,38 +619,116 @@ mod tests {
         let mut state = window();
         started(&mut state);
         assert!(state.apply(Event::Tick { id: 0, seconds: 65 }));
-        assert!(state.line_text().ends_with("00:01:05"));
+        assert!(state.card_facts(0).ends_with("00:01:05"));
 
         state.play(1);
         started(&mut state);
-        assert!(state.line_text().ends_with("00:00:00"));
-    }
-
-    /// Scenario: a paused station goes silent (the window's share: it says so).
-    #[test]
-    fn the_pause_button_says_what_it_does() {
-        let mut state = window();
-        assert!(!state.is_paused());
-        assert_eq!(state.pause_label(), "❚❚ Pause");
-
-        state.toggle_pause();
-        assert!(state.is_paused());
-        assert_eq!(state.pause_label(), "▶ Play");
-
-        state.toggle_pause();
-        assert!(!state.is_paused());
-        assert_eq!(state.pause_label(), "❚❚ Pause");
+        assert!(state.card_facts(1).ends_with("00:00:00"));
+        assert_eq!(state.card_facts(0), "");
     }
 
     #[test]
-    fn a_new_station_plays_even_when_the_last_one_was_paused() {
+    fn the_listening_time_survives_a_reconnect() {
         let mut state = window();
-        state.toggle_pause();
-        assert!(state.is_paused());
+        started(&mut state);
+        assert!(state.apply(Event::Tick { id: 0, seconds: 65 }));
 
+        assert!(state.apply(Event::Reconnecting {
+            id: 0,
+            attempt: 1,
+            seconds: 1
+        }));
+        started(&mut state);
+        assert!(state.apply(Event::Tick { id: 0, seconds: 1 }));
+        assert!(
+            state.card_facts(0).ends_with("00:01:06"),
+            "the time fell back: {}",
+            state.card_facts(0)
+        );
+    }
+
+    #[test]
+    fn the_card_says_when_the_station_is_reconnecting() {
+        let mut state = window();
+        started(&mut state);
+        assert!(state.apply(Event::Reconnecting {
+            id: 0,
+            attempt: 3,
+            seconds: 4
+        }));
+        assert_eq!(state.card_note(0), "reconnecting in 4s (attempt 3)");
+    }
+
+    /// Scenario: playing again clears the message.
+    #[test]
+    fn playing_again_clears_the_reconnect_message() {
+        let mut state = window();
+        started(&mut state);
+        state.apply(Event::Reconnecting {
+            id: 0,
+            attempt: 1,
+            seconds: 1,
+        });
+        started(&mut state);
+        assert_eq!(state.card_note(0), "", "the message is still there");
+    }
+
+    #[test]
+    fn a_failure_is_reported_on_the_stations_card() {
+        let mut state = window();
+        assert!(state.apply(Event::Failed {
+            id: 0,
+            message: "the station answered 403".into(),
+        }));
+        assert_eq!(state.card_note(0), "the station answered 403");
+        assert_eq!(state.list().playing(), None);
+        assert!(!state.apply(Event::Tick { id: 0, seconds: 3 }));
+    }
+
+    #[test]
+    fn nothing_is_said_on_a_card_that_is_not_playing() {
+        let state = AppState::for_test(entries(3));
+        assert_eq!(state.card_note(0), "");
+        assert_eq!(state.card_facts(0), "");
+    }
+
+    #[test]
+    fn a_tick_from_a_replaced_listen_is_ignored() {
+        let mut state = window();
+        started(&mut state);
+        assert!(!state.apply(Event::Tick { id: 7, seconds: 3 }));
+        assert!(state.card_facts(0).ends_with("00:00:00"));
+    }
+
+    /// Scenario: a style a station announces appears on its card.
+    #[test]
+    fn a_style_a_station_announces_appears_on_its_card() {
+        let store = store("app-style.conf");
+        let mut state = AppState::restored(entries(3), None, store);
         state.play(1);
+        started(&mut state);
 
-        assert!(!state.is_paused(), "the new station started paused");
+        assert_eq!(state.list().style_at(1), Some("Ambient"));
+
+        let restored = AppState::restored(entries(3), None, Store::at(".tmp/app-style.conf"));
+        assert_eq!(restored.list().style_at(1), Some("Ambient"));
+    }
+
+    /// Scenario: a station with no known style shows nothing.
+    #[test]
+    fn a_station_with_no_known_style_shows_nothing() {
+        let mut state = window();
+        state.apply(Event::Started {
+            id: 0,
+            name: None,
+            codec: Some("MP3".into()),
+            bitrate: Some("128".into()),
+            genre: None,
+            sample_rate: 44_100,
+            channels: 2,
+        });
+        assert_eq!(state.list().style_at(0), None);
+        assert_eq!(state.list().playing(), Some(0));
     }
 
     /// Scenario: the window opens at the volume you left it.
@@ -630,64 +743,14 @@ mod tests {
         assert_eq!(state.player_volume(), 35, "the worker was left at full");
     }
 
-    #[test]
-    fn moving_the_slider_writes_the_volume() {
-        let store = store("app-remember-volume.conf");
-        let mut state = AppState::restored(entries(3), None, store);
-        state.set_volume(30);
-
-        let mut read_back = Store::at(".tmp/app-remember-volume.conf");
-        assert_eq!(read_back.load().volume, 30);
-    }
-
-    /// Scenario: a style a station announces appears in its row.
-    #[test]
-    fn a_style_a_station_announces_appears_in_its_row() {
-        let store = store("app-style.conf");
-        let mut state = AppState::restored(entries(3), None, store);
-        state.play(1);
-
-        started(&mut state);
-
-        assert_eq!(state.list().style_at(1), Some("Ambient"));
-        assert_eq!(state.list().style_at(0), None);
-
-        // A fresh window on the same file sees it too.
-        let restored = AppState::restored(entries(3), None, Store::at(".tmp/app-style.conf"));
-        assert_eq!(restored.list().style_at(1), Some("Ambient"));
-    }
-
-    /// Scenario: a station with no known style shows nothing.
-    #[test]
-    fn a_station_with_no_known_style_shows_nothing() {
-        let mut state = window();
-        state.apply(Event::Started {
-            id: 0,
-            name: Some("Station 0".into()),
-            codec: Some("MP3".into()),
-            bitrate: Some("128".into()),
-            genre: None,
-            sample_rate: 44_100,
-            channels: 2,
-        });
-        assert_eq!(state.list().style_at(0), None);
-        assert!(
-            state.list().playing().is_some(),
-            "the station stopped playing"
-        );
-    }
-
     /// Scenario: the volume is kept for the next station.
     #[test]
     fn the_volume_is_kept_for_the_next_station() {
         let mut state = window();
         state.set_volume(40);
-        assert_eq!(state.volume(), 40);
-
         state.play(1);
-
         assert_eq!(state.volume(), 40);
-        assert_eq!(state.player_volume(), 40, "the worker did not hear it");
+        assert_eq!(state.player_volume(), 40);
     }
 
     #[test]
@@ -699,110 +762,18 @@ mod tests {
         assert_eq!(state.volume(), 0);
     }
 
-    /// Scenario: the window says the station is reconnecting.
     #[test]
-    fn the_window_says_the_station_is_reconnecting() {
-        let mut state = window();
-        started(&mut state);
-        assert!(state.apply(Event::Reconnecting {
-            id: 0,
-            attempt: 3,
-            seconds: 4
-        }));
-        assert_eq!(state.line_text(), "reconnecting in 4s (attempt 3)");
-    }
+    fn moving_the_volume_writes_it() {
+        let store = store("app-remember-volume.conf");
+        let mut state = AppState::restored(entries(3), None, store);
+        state.set_volume(30);
 
-    /// Scenario: playing again clears the message.
-    #[test]
-    fn playing_again_clears_the_reconnect_message() {
-        let mut state = window();
-        started(&mut state);
-        assert!(state.apply(Event::Reconnecting {
-            id: 0,
-            attempt: 1,
-            seconds: 1
-        }));
-        assert_eq!(
-            state.line_text(),
-            "reconnecting in 1s (attempt 1)",
-            "the message is not showing"
-        );
-
-        started(&mut state);
-        assert_eq!(
-            state.line_text(),
-            "MP3 | 128 kbps | 44100 Hz | stereo | 00:00:00"
-        );
+        let mut read_back = Store::at(".tmp/app-remember-volume.conf");
+        assert_eq!(read_back.load().volume, 30);
     }
 
     #[test]
-    fn the_listening_time_survives_a_reconnect() {
-        let mut state = window();
-        started(&mut state);
-        assert!(state.apply(Event::Tick { id: 0, seconds: 65 }));
-        assert!(state.line_text().ends_with("00:01:05"));
-
-        assert!(state.apply(Event::Reconnecting {
-            id: 0,
-            attempt: 1,
-            seconds: 1
-        }));
-        started(&mut state);
-        // The play loop starts its count again after the new connection.
-        assert!(state.apply(Event::Tick { id: 0, seconds: 1 }));
-        assert!(
-            state.line_text().ends_with("00:01:06"),
-            "the time fell back: {}",
-            state.line_text()
-        );
-    }
-
-    #[test]
-    fn nothing_is_shown_before_a_station_starts() {
-        let state = AppState::for_test(Vec::new());
-        assert_eq!(state.line_text(), "");
-    }
-
-    #[test]
-    fn a_failure_takes_the_line_and_a_later_tick_does_not_replace_it() {
-        let mut state = window();
-        assert!(state.apply(Event::Failed {
-            id: 0,
-            message: "the station answered 403".into(),
-        }));
-        assert_eq!(state.line_text(), "the station answered 403");
-        assert!(!state.apply(Event::Tick { id: 0, seconds: 3 }));
-        assert_eq!(state.line_text(), "the station answered 403");
-    }
-
-    /// The line reaches the frame, not only the state: the window's last label
-    /// carries it. A screenshot is not available headlessly, so the frame's own
-    /// text is what the check reads.
-    #[test]
-    fn the_window_draws_the_line_it_was_given() {
-        let mut state = window();
-        started(&mut state);
-        let mut rt = rune::Runtime::new(
-            state,
-            view,
-            (900.0, 500.0),
-            rune::Env {
-                system_dark: true,
-                scale: 1.0,
-            },
-        );
-        rt.frame(0.0);
-        let tree = rt.accessibility_tree();
-        let drawn = tree
-            .nodes
-            .iter()
-            .filter_map(|(_, node)| node.value())
-            .any(|value| value == "MP3 | 128 kbps | 44100 Hz | stereo | 00:00:00");
-        assert!(drawn, "the status line is not in the frame");
-    }
-
-    #[test]
-    fn the_transport_and_the_volume_reach_the_frame() {
+    fn the_board_and_the_volume_rail_reach_the_frame() {
         let state = window();
         let mut rt = rune::Runtime::new(
             state,
@@ -814,27 +785,20 @@ mod tests {
             },
         );
         rt.frame(0.0);
-        let tree = rt.accessibility_tree();
-        let drawn = |needle: &str| {
-            tree.nodes.iter().any(|(_, node)| {
-                node.label().is_some_and(|text| text.contains(needle))
-                    || node.value().is_some_and(|text| text.contains(needle))
-            })
-        };
-        assert!(drawn("Pause"), "the pause button is not in the frame");
-        assert!(drawn("Volume"), "the volume slider is not in the frame");
-        assert!(drawn("Style"), "the style column is not in the frame");
-        assert!(!drawn("Address"), "the address column is still there");
-    }
 
-    #[test]
-    fn a_tick_from_a_replaced_listen_is_ignored() {
-        let mut state = window();
-        started(&mut state);
-        assert!(!state.apply(Event::Tick { id: 7, seconds: 3 }));
-        assert_eq!(
-            state.line_text(),
-            "MP3 | 128 kbps | 44100 Hz | stereo | 00:00:00"
+        for row in 0..3 {
+            let key = row_id(row);
+            assert!(
+                rt.presented(&key).is_some(),
+                "card {key} is not in the frame"
+            );
+        }
+        let tree = rt.accessibility_tree();
+        assert!(
+            tree.nodes
+                .iter()
+                .any(|(_, node)| node.label() == Some("Volume")),
+            "the volume rail is not in the frame"
         );
     }
 }

@@ -18,12 +18,12 @@ The window, on a playlist:
 cargo run -- --playlist tests/fixtures/radio-playlist.m3u8
 ```
 
-Select a station to play it, or use Previous and Next. Sorting is by the column
-header. The list shows each station's name, its style, its now-playing title, its
-codec and its bitrate; the style is what the station announced in its `icy-genre`
-header or what its directory said, and it is kept between sessions. The line
-under the list names the playing station's codec, bitrate, sample rate and
-channel layout, then how long it has been playing.
+The stations are cards, five to a line. Press a card to play that station; press
+it again to pause, and once more to come back at live. The playing card carries
+the now-playing title, the format line and the listening time, and the volume is
+the vertical rail on the left: click it or drag it. A station's style is what it
+announced in its `icy-genre` header or what its directory said, and it is kept
+between sessions.
 
 A station that drops is started again after a second, then with a longer wait
 each time, up to five attempts; the line says `reconnecting in 4s (attempt 3)`
@@ -137,7 +137,9 @@ Drop:
 
 `ARCHITECTURE.md` holds the C4 context and container views: what the app is made
 of, what it talks to, and where each part lives. It is the map. `adr/` holds the
-decisions behind it, and `openspec/specs/` holds what it promises.
+decisions behind it, and `openspec/specs/` holds what it promises. `DESIGN.md`
+holds the window's visual language: the colour roles, the two button kinds and
+the rules every control follows.
 
 ## Milestones
 

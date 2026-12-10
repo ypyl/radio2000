@@ -1,4 +1,4 @@
-//! The state kept between sessions: which station, and how the list is sorted.
+//! The state kept between sessions: which station, the volume, and styles.
 //!
 //! ADR 0004 decides the file and its shape. The reader is deliberately
 //! forgiving: a file that cannot be read is the same as no file, because the
@@ -9,7 +9,6 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
-use crate::list::SortBy;
 use crate::sink;
 
 /// The most the app will read from the state file. Anything past it is not state.
@@ -27,10 +26,6 @@ pub fn profile_dir() -> Option<PathBuf> {
 pub struct State {
     /// The address of the station that was selected.
     pub station: Option<String>,
-    /// The sort the list was in.
-    pub sort: SortBy,
-    /// Whether that sort ran backwards.
-    pub descending: bool,
     /// The output volume, as a percentage.
     pub volume: u32,
     /// The style of every station the app has learned, by address.
@@ -41,8 +36,6 @@ impl Default for State {
     fn default() -> Self {
         State {
             station: None,
-            sort: SortBy::default(),
-            descending: false,
             volume: sink::FULL,
             styles: BTreeMap::new(),
         }
@@ -93,13 +86,6 @@ impl Store {
         let _ = self.save();
     }
 
-    /// Remembers the sort and writes the file. A failed write is dropped.
-    pub fn remember_sort(&mut self, sort: SortBy, descending: bool) {
-        self.state.sort = sort;
-        self.state.descending = descending;
-        let _ = self.save();
-    }
-
     /// Remembers one station's style and writes the file. A failed write is
     /// dropped.
     pub fn remember_style(&mut self, address: &str, style: &str) {
@@ -135,12 +121,6 @@ impl Store {
             text.push_str(station);
             text.push('\n');
         }
-        text.push_str("sort=");
-        text.push_str(self.state.sort.column());
-        text.push('\n');
-        text.push_str("direction=");
-        text.push_str(if self.state.descending { "desc" } else { "asc" });
-        text.push('\n');
         text.push_str("volume=");
         text.push_str(&self.state.volume.to_string());
         text.push('\n');
@@ -195,8 +175,6 @@ fn parse(text: &str) -> State {
         let value = value.trim();
         match key.trim() {
             "station" if !value.is_empty() => state.station = Some(value.to_string()),
-            "sort" => state.sort = SortBy::from_column(value).unwrap_or_default(),
-            "direction" => state.descending = value.eq_ignore_ascii_case("desc"),
             // A volume past full, below silent, or not a number is the default
             // rather than a clamp: the file is not a place to invent a value.
             "volume" => {
@@ -238,14 +216,11 @@ mod tests {
         let path = path("store-round-trip.conf");
         let mut store = Store::at(&path);
         store.remember_station("https://example.test/a?x=1");
-        store.remember_sort(SortBy::Title, true);
         store.remember_volume(40);
 
         let mut read_back = Store::at(&path);
         let state = read_back.load();
         assert_eq!(state.station.as_deref(), Some("https://example.test/a?x=1"));
-        assert_eq!(state.sort, SortBy::Title);
-        assert!(state.descending);
         assert_eq!(state.volume, 40);
         let _ = std::fs::remove_file(path);
     }
@@ -284,14 +259,13 @@ mod tests {
         let path = path("store-extra-keys.conf");
         std::fs::write(
             &path,
-            "colour=blue\nthis line has no equals sign\n\n# a comment\nstation=https://example.test/a\ndirection=desc\n",
+            "colour=blue\nthis line has no equals sign\n\n# a comment\nstation=https://example.test/a\nvolume=55\n",
         )
         .expect("cannot write");
         let mut store = Store::at(&path);
         let state = store.load();
         assert_eq!(state.station.as_deref(), Some("https://example.test/a"));
-        assert!(state.descending);
-        assert_eq!(state.sort, SortBy::Playlist);
+        assert_eq!(state.volume, 55);
         let _ = std::fs::remove_file(path);
     }
 
@@ -373,15 +347,6 @@ mod tests {
                 .map(String::as_str),
             Some("second")
         );
-        let _ = std::fs::remove_file(path);
-    }
-
-    #[test]
-    fn an_unknown_sort_falls_back_to_the_playlist_order() {
-        let path = path("store-unknown-sort.conf");
-        std::fs::write(&path, "sort=colour\n").expect("cannot write");
-        let mut store = Store::at(&path);
-        assert_eq!(store.load().sort, SortBy::Playlist);
         let _ = std::fs::remove_file(path);
     }
 }
