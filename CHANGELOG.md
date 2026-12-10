@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The window uses a fraction of the memory.** It paints itself instead of
+  asking the graphics card to: the whole app went from about 80 MB of private
+  memory while playing to about 25 MB, which is foobar2000's neighbourhood. The
+  window looks the same.
+
 - **Pause and volume.** The window has a Pause button that silences the station
   without dropping the stream: playing again comes back at live, not where it
   stopped, and the listening time stands still while paused. A slider sets the

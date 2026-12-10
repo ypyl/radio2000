@@ -390,7 +390,9 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
 /// Opens the window and runs it until it is closed.
 pub fn open(entries: Vec<Entry>) {
     let spec = AppSpec::new("radio2000", (1000.0, 620.0), || unreachable!(), view);
-    let app = App::new(spec);
+    // Painted on the CPU, never on the GPU: ADR 0006. The device alone costs
+    // about 50 MB of private bytes for a window that uses no GPU feature.
+    let app = App::new(spec).cpu_first(rune::CpuFirst::Only);
     let handle = app.handle();
     app.init(move || match Store::in_profile() {
         Some(store) => AppState::restored(entries, Some(handle.clone()), store),
