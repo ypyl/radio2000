@@ -33,6 +33,11 @@ pub fn playing(
     )
 }
 
+/// The line while a retry waits, so the listener knows why the sound stopped.
+pub fn reconnecting(attempt: u32, seconds: u64) -> String {
+    format!("reconnecting in {seconds}s (attempt {attempt})")
+}
+
 /// Listening time as hours, minutes and seconds. Hours grow past two digits.
 pub fn elapsed(seconds: u64) -> String {
     format!(
@@ -141,6 +146,16 @@ mod tests {
         assert_eq!(elapsed(9), "00:00:09");
         assert_eq!(elapsed(3851), "01:04:11");
         assert_eq!(elapsed(360_000), "100:00:00");
+    }
+
+    /// Scenario: the window says the station is reconnecting.
+    #[test]
+    fn the_reconnect_line_names_the_wait_and_the_attempt() {
+        assert_eq!(
+            reconnecting(3, 4),
+            "reconnecting in 4s (attempt 3)",
+            "the line a listener reads while a retry waits"
+        );
     }
 
     #[test]
