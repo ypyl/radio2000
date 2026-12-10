@@ -655,7 +655,7 @@ human, not a guess.
 
 - Product slug: radio2000
 - Stack: Rust 2024 edition, single Windows x64 desktop binary. `symphonia` decodes, `cpal` writes to the sound device, `reqwest` streams, playlists are `.m3u8` files on disk. The window is built with `rune`, pinned to a dev revision with its patch set (ADR 0002).
-- Toolchain: Rust 1.100.0 stable, `x86_64-pc-windows-msvc` via rustup; cargo 1.100.0; rustfmt 1.11.0 and clippy 0.1.100 installed; `Cargo.lock` committed. Node 22.20+ is needed only for `scripts/gate.mjs`, not to build. `.cargo/config.toml` caps the build at four jobs, because more exhausts this machine's memory (the measurement is in REPO-FACTS.md).
+- Toolchain: Rust 1.100.0 stable, `x86_64-pc-windows-msvc` via rustup; cargo 1.100.0; rustfmt 1.11.0 and clippy 0.1.100 installed; `Cargo.lock` committed. Node 22.20+ is needed only for `scripts/gate.mjs`, not to build. `.cargo/config.toml` caps the build at four jobs, because more exhausts this machine's memory, and the dev profile keeps line tables only, so a panic still names `file:line` but a debugger shows no variables (the measurements are in REPO-FACTS.md).
 - Trunk branch: master
 - Template: C:/Users/ypyl/projects/ai-first-template
 - Template revision: c2d6762cb9b0f9a4211a2da8523a638c6a698830

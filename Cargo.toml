@@ -24,3 +24,8 @@ accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "33af7c22
 accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "33af7c2290fb32f2d79b39f0db40615820032426" }
 accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "33af7c2290fb32f2d79b39f0db40615820032426" }
 accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "33af7c2290fb32f2d79b39f0db40615820032426" }
+
+[profile.dev]
+# Line tables only: panics and stack traces still name file:line, and the
+# dev build stops carrying a 700 MB PDB per binary (REPO-FACTS.md).
+debug = "line-tables-only"
