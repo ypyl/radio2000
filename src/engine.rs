@@ -22,6 +22,18 @@ pub struct StreamFormat {
     pub channels: u16,
 }
 
+/// What the play loop reports while it runs.
+#[derive(Debug, Clone, Copy)]
+pub enum Progress {
+    /// The stream's own format, once the decoder knows it.
+    Format(StreamFormat),
+    /// Whole seconds of audio written since the listen started.
+    ///
+    /// The count comes from the frames written rather than a clock, so it stops
+    /// while the stream is stalled instead of running ahead of it.
+    Second(u64),
+}
+
 /// What a listen did.
 #[derive(Debug, Clone, Copy)]
 pub struct Report {
@@ -41,7 +53,7 @@ pub fn play<R>(
     reader: R,
     sink: &mut dyn Sink,
     max_seconds: Option<f64>,
-    on_format: &mut dyn FnMut(StreamFormat),
+    on_progress: &mut dyn FnMut(Progress),
 ) -> Result<Report>
 where
     R: Read + Send + Sync + 'static,
@@ -51,7 +63,7 @@ where
         sink,
         max_seconds,
         &AtomicBool::new(false),
-        on_format,
+        on_progress,
     )
 }
 
@@ -64,7 +76,7 @@ pub fn play_until<R>(
     sink: &mut dyn Sink,
     max_seconds: Option<f64>,
     stop: &AtomicBool,
-    on_format: &mut dyn FnMut(StreamFormat),
+    on_progress: &mut dyn FnMut(Progress),
 ) -> Result<Report>
 where
     R: Read + Send + Sync + 'static,
@@ -108,12 +120,13 @@ where
     };
 
     sink.open(sample_rate, channels)?;
-    on_format(StreamFormat {
+    on_progress(Progress::Format(StreamFormat {
         sample_rate,
         channels,
-    });
+    }));
 
     let mut frames = 0u64;
+    let mut reported = 0u64;
     let mut buffer: Vec<f32> = Vec::new();
     loop {
         if stop.load(Ordering::Relaxed) {
@@ -139,6 +152,11 @@ where
                 audio.copy_to_slice_interleaved(&mut buffer);
                 sink.write(&buffer)?;
                 frames += (buffer.len() / usize::from(channels)) as u64;
+                let seconds = frames / u64::from(sample_rate);
+                if seconds > reported {
+                    reported = seconds;
+                    on_progress(Progress::Second(seconds));
+                }
             }
             // A damaged packet is skipped; stations drop frames all the time.
             Err(SymphoniaError::DecodeError(_)) | Err(SymphoniaError::IoError(_)) => continue,

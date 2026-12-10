@@ -4,7 +4,7 @@ use std::process::ExitCode;
 
 use radio2000::engine;
 use radio2000::sink::{CpalSink, Sink, WavSink};
-use radio2000::status::TitleLine;
+use radio2000::status::{self, TitleLine};
 use radio2000::{Result, app, playlist, stream};
 
 const USAGE: &str = "\
@@ -98,20 +98,26 @@ fn run(args: Vec<String>) -> Result<()> {
 
     let codec = codec_label(station.content_type.as_deref());
     let bitrate = station.bitrate.clone();
-    let mut on_format = |format: engine::StreamFormat| {
-        let bitrate = match &bitrate {
-            Some(kbps) => format!("{kbps} kbps"),
-            None => "bitrate unknown".to_string(),
-        };
-        let layout = if format.channels == 1 {
-            "mono"
-        } else {
-            "stereo"
-        };
-        println!("{codec} | {bitrate} | {} Hz | {layout}", format.sample_rate);
+    let mut on_progress = |progress: engine::Progress| {
+        if let engine::Progress::Format(format) = progress {
+            println!(
+                "{}",
+                status::line(
+                    Some(codec),
+                    bitrate.as_deref(),
+                    format.sample_rate,
+                    format.channels
+                )
+            );
+        }
     };
 
-    let report = engine::play(station.reader, sink.as_mut(), args.seconds, &mut on_format)?;
+    let report = engine::play(
+        station.reader,
+        sink.as_mut(),
+        args.seconds,
+        &mut on_progress,
+    )?;
     let seconds = report.frames as f64 / f64::from(report.sample_rate);
     println!("stopped after {seconds:.1}s");
     Ok(())

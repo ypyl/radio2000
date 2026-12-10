@@ -19,7 +19,9 @@ cargo run -- --playlist tests/fixtures/radio-playlist.m3u8
 ```
 
 Select a station to play it, or use Previous and Next. Sorting is by the column
-header. The window renders without one too, which is how it is checked:
+header. The line under the list names the playing station's codec, bitrate,
+sample rate and channel layout, then how long it has been playing. The window
+renders without a screen too, which is how it is checked:
 `cargo run -- --playlist <file> --snap out.png`.
 
 One station, for ten seconds, on the command line:
