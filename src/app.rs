@@ -287,7 +287,13 @@ fn button(label: &str, key: &str, t: tok::Theme) -> El {
 pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let dark = cx.system_dark();
     let t = tok::theme(dark);
-    let kit = Kit::neutral(dark);
+    let mut kit = Kit::neutral(dark);
+    // Hovering must not leave a trail: with the kit's eased exit curve, a fast
+    // pointer down the list leaves several rows tinted at once. rune-kit paints
+    // the row's hover fill itself and has no switch, so the curves are what we
+    // own here. Instant in both directions, so only the row under the pointer
+    // is ever tinted.
+    kit.motion.hover = Some((rune::Anim::INSTANT, rune::Anim::INSTANT));
 
     let table = Table::new(
         |s: &AppState| &s.table,
