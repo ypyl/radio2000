@@ -5,6 +5,18 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The window is a board of station cards.** Each station is a card with its
+  name and style; press it to play, press it again to pause. The playing card
+  carries the now-playing title, the codec, bitrate and listening time, so there
+  is no status bar and no header left to read. The volume is a vertical rail on
+  the left, and Previous/Next are gone because a card is how a station starts.
+
+- **The window looks like one app.** Play/Pause is the blue primary button,
+  Previous and Next are plain surface buttons that answer the pointer, the
+  playing station is marked with a blue arrow instead of a blue row, and the
+  volume is a small quiet slider with its level next to it. `DESIGN.md` records
+  the rules.
+
 - **The list says what a station plays, not where it streams from.** The Address
   column is gone and a Style column takes its place: the style a station
   announces (`Soundtracks`, `ambient chill`) or the one SomaFM's directory gives

@@ -1,4 +1,4 @@
-//! The window's highlight follows the station that is playing.
+//! The card of the playing station carries the accent mark.
 
 use radio2000::app::AppState;
 use radio2000::playlist::Entry;
@@ -14,11 +14,14 @@ fn entries(count: usize) -> Vec<Entry> {
 
 /// Scenario: the playing mark moves.
 #[test]
-fn the_table_highlight_follows_the_playing_station() {
+fn the_playing_mark_follows_the_station() {
     let mut state = AppState::for_test(entries(3));
     state.play(1);
-    assert_eq!(state.table_selection().as_deref(), Some("row-1"));
+    assert_eq!(state.list().playing(), Some(1));
+    assert_eq!(state.list().selected_row(), Some(1));
+
     state.play(2);
-    assert_eq!(state.table_selection().as_deref(), Some("row-2"));
     assert_eq!(state.list().playing(), Some(2));
+    assert_eq!(state.list().selected_row(), Some(2));
+    assert!(!state.list().is_playing(1));
 }

@@ -65,3 +65,12 @@ and `status::playing` draws it exactly as the spec words it.
    `rune`, so no new ADR.
 
 Level **L1**, `x-level: L1`, one gate on the delta spec.
+
+## Approval
+
+- Gate: L1 delta spec
+- Approved by: Yauhen Pyl
+- Approved at: 2026-12-10
+- Artifact: openspec/changes/station-cards/specs/station-list/spec.md sha256:96c8107efd2f6387710a86b006831a3203b8f920a094570052ce6d68619c1024
+- Artifact: openspec/changes/station-cards/proposal.md sha256:fea84abc8f9278ab680178018fa6a6fae39181f079198e1656b402b00de551f4
+- Words: "(none)"
