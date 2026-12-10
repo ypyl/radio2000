@@ -32,6 +32,10 @@ Play comes back at live rather than where it stopped. The slider beside it sets
 the volume from silent to full, and the volume stays when you change station and
 when you start the app again.
 
+A station that sends a rate or a channel count the sound device does not offer,
+such as 101.ru's 22050 Hz mono, is converted to the device's own format instead
+of being refused.
+
 Close the app and open it again and the station you had selected is selected,
 still silent, with the sort you left. That is the whole of what it remembers,
 in `%APPDATA%\radio2000\state.conf`.

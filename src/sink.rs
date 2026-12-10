@@ -14,6 +14,7 @@ use std::time::Duration;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
 use crate::error::{Error, Result};
+use crate::resample::{Converter, Format};
 
 /// The loudest the output plays, as a percentage.
 pub const FULL: u32 = 100;
@@ -43,20 +44,35 @@ pub struct CpalSink {
     queue: Arc<Mutex<VecDeque<f32>>>,
     volume: Arc<AtomicU32>,
     stream: Option<cpal::Stream>,
-    sample_rate: u32,
-    channels: u16,
+    /// What the stream sends, as the converter was built for.
+    source: Format,
+    /// What the device plays, which is what the queue holds.
+    device: Format,
+    converter: Converter,
+    /// Samples of the device format that the queue may hold.
+    capacity: usize,
 }
 
 impl Default for CpalSink {
     fn default() -> Self {
+        let source = Format::new(44_100, 2);
         CpalSink {
             queue: Arc::new(Mutex::new(VecDeque::new())),
             volume: Arc::new(AtomicU32::new(FULL)),
             stream: None,
-            sample_rate: 44_100,
-            channels: 2,
+            source,
+            device: source,
+            converter: Converter::new(source, source),
+            capacity: queue_capacity(source),
         }
     }
+}
+
+/// Two seconds of the device's audio is enough of a cushion.
+fn queue_capacity(format: Format) -> usize {
+    (format.rate as usize)
+        .saturating_mul(usize::from(format.channels))
+        .saturating_mul(2)
 }
 
 impl CpalSink {
@@ -81,18 +97,20 @@ impl Sink for CpalSink {
             .default_output_device()
             .ok_or_else(|| Error::Audio("no output device is available".to_string()))?;
 
-        // shortcut: no resampling, upgrade when a station the listener wants runs at a rate the device refuses.
-        let config = device
-            .supported_output_configs()
-            .map_err(|err| Error::Audio(format!("cannot read the device's formats: {err}")))?
-            .filter(|range| range.channels() == channels)
-            .filter(|range| matches!(range.sample_format(), cpal::SampleFormat::F32))
-            .find_map(|range| range.try_with_sample_rate(sample_rate))
-            .ok_or_else(|| {
-                Error::Audio(format!(
-                    "the output device has no {channels}-channel f32 format at {sample_rate} Hz"
-                ))
-            })?;
+        // A device format that matches the stream exactly needs no conversion,
+        // so it is preferred. Otherwise the device runs at its own format and
+        // the stream is converted into it.
+        let source = Format::new(sample_rate, channels);
+        let config = match exact_format(&device, source)? {
+            Some(config) => config,
+            None => own_format(&device)?,
+        };
+        let device_format = Format::new(config.sample_rate(), config.channels());
+        // shortcut: linear interpolation, upgrade to a windowed-sinc resampler or a crate when a low-rate station is a daily one and the top end is audible.
+        self.source = source;
+        self.device = device_format;
+        self.converter = Converter::new(source, device_format);
+        self.capacity = queue_capacity(device_format);
 
         let queue = Arc::clone(&self.queue);
         let volume = Arc::clone(&self.volume);
@@ -117,20 +135,21 @@ impl Sink for CpalSink {
             .map_err(|err| Error::Audio(format!("cannot start the output device: {err}")))?;
 
         self.stream = Some(stream);
-        self.sample_rate = sample_rate;
-        self.channels = channels;
         Ok(())
     }
 
     fn write(&mut self, samples: &[f32]) -> Result<()> {
-        // Two seconds of audio is enough of a cushion; past it, wait for the
-        // device to catch up instead of growing the queue without limit.
-        let cap = (self.sample_rate as usize)
-            .saturating_mul(usize::from(self.channels))
-            .saturating_mul(2);
-        {
+        // Past the cushion, wait for the device to catch up instead of growing
+        // the queue without limit.
+        let cap = self.capacity;
+        if self.converter.passthrough() {
             let mut queue = self.queue.lock().unwrap_or_else(|err| err.into_inner());
             queue.extend(samples.iter().copied());
+        } else {
+            let mut converted = Vec::with_capacity(samples.len() * 3);
+            self.converter.convert(samples, &mut converted);
+            let mut queue = self.queue.lock().unwrap_or_else(|err| err.into_inner());
+            queue.extend(converted);
         }
         // The device drains the queue from its own thread; wait here instead of
         // growing it without limit.
@@ -171,6 +190,44 @@ impl Sink for CpalSink {
         self.stream = None;
         Ok(())
     }
+}
+
+/// A device format that matches the stream exactly, when the device offers one.
+fn exact_format(
+    device: &cpal::Device,
+    source: Format,
+) -> Result<Option<cpal::SupportedStreamConfig>> {
+    let config = device
+        .supported_output_configs()
+        .map_err(|err| Error::Audio(format!("cannot read the device's formats: {err}")))?
+        .filter(|range| range.channels() == source.channels)
+        .filter(|range| matches!(range.sample_format(), cpal::SampleFormat::F32))
+        .find_map(|range| range.try_with_sample_rate(source.rate));
+    Ok(config)
+}
+
+/// The format the device would use for itself, as 32-bit float.
+fn own_format(device: &cpal::Device) -> Result<cpal::SupportedStreamConfig> {
+    let default = device
+        .default_output_config()
+        .map_err(|err| Error::Audio(format!("cannot read the device's format: {err}")))?;
+    if matches!(default.sample_format(), cpal::SampleFormat::F32) {
+        return Ok(default);
+    }
+    let at_default = device
+        .supported_output_configs()
+        .map_err(|err| Error::Audio(format!("cannot read the device's formats: {err}")))?
+        .filter(|range| matches!(range.sample_format(), cpal::SampleFormat::F32))
+        .find_map(|range| range.try_with_sample_rate(default.sample_rate()));
+    if let Some(config) = at_default {
+        return Ok(config);
+    }
+    device
+        .supported_output_configs()
+        .map_err(|err| Error::Audio(format!("cannot read the device's formats: {err}")))?
+        .find(|range| matches!(range.sample_format(), cpal::SampleFormat::F32))
+        .map(|range| range.with_max_sample_rate())
+        .ok_or_else(|| Error::Audio("the output device offers no 32-bit float format".to_string()))
 }
 
 /// Writes 16-bit PCM to a WAV file, patching the sizes when it closes.
