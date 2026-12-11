@@ -10,12 +10,12 @@ use std::time::Duration;
 
 /// The wait before the first further attempt.
 const FIRST_WAIT: Duration = Duration::from_secs(1);
-/// The ceiling the wait doubles up to.
-const MAX_WAIT: Duration = Duration::from_secs(30);
-/// How many further attempts a listen gets.
+/// How many further attempts a listen gets. The waits double from
+/// [`FIRST_WAIT`], so five attempts wait one, two, four, eight and sixteen
+/// seconds before the station is given up on.
 const ATTEMPTS: u32 = 5;
 
-/// The wait before each further attempt, doubling up to a ceiling.
+/// The wait before each further attempt, doubling on every attempt.
 #[derive(Debug)]
 pub struct Backoff {
     waits: u32,
@@ -42,7 +42,7 @@ impl Backoff {
         if self.waits >= ATTEMPTS {
             return None;
         }
-        let wait = self.next.min(MAX_WAIT);
+        let wait = self.next;
         self.next = self.next.saturating_mul(2);
         self.waits += 1;
         Some(wait)
