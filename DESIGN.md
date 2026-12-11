@@ -64,7 +64,8 @@ height, with its level under it. The board is what the window is for and it take
 the room; the rail is one control beside it, where the eye is not reading. The
 track is neutral, the part that is set is the accent, and the whole rail is the
 target: click it or drag it. It is the only control in the window that is not a
-card.
+card. The number is a position, not a share of the loudness: the sound follows its
+square, so the quiet end of the rail is where a listener can use it at night.
 
 ## Rules
 
