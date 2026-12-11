@@ -34,6 +34,20 @@ pub enum Progress {
     Second(u64),
 }
 
+/// The rate the stream announces.
+///
+/// It has to announce one, and it has to be a rate a sink can use: the frame
+/// count and the converter's step are both divided by it, so a zero would panic
+/// on the first second or spin the converter.
+fn rate(announced: Option<u32>) -> Result<u32> {
+    match announced {
+        Some(rate) if rate > 0 => Ok(rate),
+        _ => Err(Error::Stream(
+            "the stream does not say a sample rate this build can play".to_string(),
+        )),
+    }
+}
+
 /// What a listen did.
 #[derive(Debug, Clone, Copy)]
 pub struct Report {
@@ -104,9 +118,7 @@ where
             .as_ref()
             .and_then(|params| params.audio())
             .ok_or_else(|| Error::Stream("the stream does not describe its audio".to_string()))?;
-        let sample_rate = params
-            .sample_rate
-            .ok_or_else(|| Error::Stream("the stream does not say its sample rate".to_string()))?;
+        let sample_rate = rate(params.sample_rate)?;
         let channels = params
             .channels
             .as_ref()
@@ -189,4 +201,26 @@ where
         sample_rate,
         channels,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A rate that is missing or zero cannot be divided by, so it is refused in
+    /// the same one sentence a missing one gets.
+    #[test]
+    fn a_stream_without_a_usable_rate_is_refused() {
+        assert_eq!(rate(Some(44_100)).unwrap(), 44_100);
+        for announced in [None, Some(0)] {
+            let error = match rate(announced) {
+                Ok(rate) => panic!("a rate of {announced:?} was accepted as {rate}"),
+                Err(error) => error,
+            };
+            assert!(
+                error.to_string().contains("sample rate"),
+                "{announced:?} gave {error}"
+            );
+        }
+    }
 }
