@@ -20,7 +20,6 @@ fn three() -> StationList {
     ])
 }
 
-/// Scenario: selecting a station starts it.
 #[test]
 fn selecting_a_station_starts_it() {
     let mut list = three();
@@ -31,7 +30,6 @@ fn selecting_a_station_starts_it() {
     assert!(!list.is_playing(0));
 }
 
-/// Scenario: the playing mark moves.
 #[test]
 fn the_playing_mark_moves() {
     let mut list = three();
@@ -43,7 +41,6 @@ fn the_playing_mark_moves() {
     assert!(list.is_playing(2));
 }
 
-/// Scenario: the playing row follows the station.
 #[test]
 fn the_playing_row_follows_the_station() {
     let mut list = three();
@@ -57,8 +54,6 @@ fn the_playing_row_follows_the_station() {
     assert_eq!(list.now_playing(), Some("Artist - Track"));
 }
 
-/// Scenario: sorting reorders the list.
-/// Scenario: next starts the following station.
 #[test]
 fn selecting_by_address_finds_the_station() {
     let mut list = three();
@@ -70,7 +65,6 @@ fn selecting_by_address_finds_the_station() {
     assert_eq!(list.selected().unwrap().title, "Bravo");
 }
 
-/// Scenario: sorting by style reorders the list.
 #[test]
 fn a_style_is_shown_by_its_stations_address() {
     let mut list = three();
