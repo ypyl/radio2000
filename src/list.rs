@@ -97,16 +97,6 @@ impl StationList {
         (row < self.entries.len()).then_some(row)
     }
 
-    /// The title shown at a row.
-    pub fn title_at(&self, row: usize) -> Option<&str> {
-        self.at(row).map(|entry| entry.title.as_str())
-    }
-
-    /// The address shown at a row.
-    pub fn address_at(&self, row: usize) -> Option<&str> {
-        self.at(row).map(|entry| entry.address.as_str())
-    }
-
     /// The address of a station by its entry index.
     pub fn address_at_entry(&self, entry: usize) -> Option<&str> {
         self.entries.get(entry).map(|entry| entry.address.as_str())

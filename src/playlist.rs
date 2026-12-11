@@ -13,6 +13,39 @@ pub struct Entry {
     pub address: String,
 }
 
+impl Entry {
+    /// The name the app calls this station.
+    ///
+    /// A playlist often carries a directory's identifier or another station's
+    /// name instead of the station's own; the ones the app knows better are in
+    /// `RENAMED`, keyed by a fragment of the address. The playlist file is the
+    /// listener's and is never rewritten.
+    pub fn name(&self) -> &str {
+        renamed(&self.address).unwrap_or(&self.title)
+    }
+}
+
+/// Stations whose playlist title is not their name, by a fragment of the
+/// address. Everything here was checked against the stream and its directory on
+/// 2026-12-11; nothing is inferred from the title.
+const RENAMED: &[(&str, &str)] = &[
+    // The title is radiojar's mount id, and `icy-name` repeats it.
+    ("atr1e8aswa5tv", "Size Radio"),
+    // SomaFM's `brfm`: the playlist names a different station entirely.
+    ("brfm", "Black Rock FM"),
+    // 101.ru's page for channel 261635 titles this listener-made channel.
+    ("261635", "Free Rock"),
+];
+
+/// The name the app knows this address by, if the playlist's title is not it.
+fn renamed(address: &str) -> Option<&'static str> {
+    let address = address.to_ascii_lowercase();
+    RENAMED
+        .iter()
+        .find(|(fragment, _)| address.contains(fragment))
+        .map(|(_, name)| *name)
+}
+
 /// Reads a `.m3u` or `.m3u8` file.
 pub fn load(path: impl AsRef<Path>) -> Result<Vec<Entry>> {
     let path = path.as_ref();

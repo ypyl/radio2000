@@ -254,9 +254,11 @@ fn card(s: &AppState, at: usize, c: &Chrome) -> El {
     let Some(entry) = s.list.entry_at(at) else {
         return el();
     };
-    let title = s.list.title_at(at).unwrap_or_default();
-    let address = s.list.address_at(at).unwrap_or_default();
-    let cover = scene::for_station(title, address);
+    let Some(station) = s.list.at(entry) else {
+        return el();
+    };
+    let cover = scene::for_station(&station.title, &station.address);
+    let name = station.name();
     let playing = s.list.is_playing(at);
     let mark = if playing {
         if s.is_paused() { "❚❚" } else { "▶" }
@@ -266,7 +268,7 @@ fn card(s: &AppState, at: usize, c: &Chrome) -> El {
     let note = s.card_note(at);
 
     let mut body = col().w_full().min_w(0.0).gap(2.0).center().child(
-        text(title)
+        text(name)
             .font(type_::TITLE)
             .color(cover.ink)
             .align(Align::Center)
@@ -788,6 +790,46 @@ mod tests {
                 "card {row} does not show its name"
             );
         }
+    }
+
+    /// A card shows the station's own name, not the title the playlist gave it.
+    #[test]
+    fn a_card_shows_the_stations_real_name() {
+        let entries = vec![
+            Entry {
+                title: "atr1e8aswa5tv (radiojar)".into(),
+                address: "http://n0d.radiojar.com/atr1e8aswa5tv".into(),
+            },
+            Entry {
+                title: "My Own Station".into(),
+                address: "https://example.test/live".into(),
+            },
+        ];
+        let mut rt = rune::Runtime::new(
+            AppState::for_test(entries),
+            view,
+            WINDOW,
+            rune::Env {
+                system_dark: false,
+                scale: 1.0,
+            },
+        );
+        rt.frame(0.0);
+        let tree = rt.accessibility_tree();
+        let values: Vec<&str> = tree
+            .nodes
+            .iter()
+            .filter_map(|(_, node)| node.value())
+            .collect();
+        assert!(
+            values.contains(&"Size Radio"),
+            "the card does not show the station's name: {values:?}"
+        );
+        assert!(values.contains(&"My Own Station"));
+        assert!(
+            !values.contains(&"atr1e8aswa5tv (radiojar)"),
+            "the card still shows the playlist's title"
+        );
     }
 
     /// The playing card carries a mark in its top-right corner, and a card that

@@ -121,7 +121,7 @@ pub fn known() -> &'static [Known] {
             known_station(&["groove salad", "groovesalad"], "#E6EBD9", "#B7C79A", "#6F8A4A", "#1C2A16", 200.0, Motif::Dunes, Place::Bottom, 0.30),
             // Dance, house, deep house, trance (dancewave.online).
             known_station(&["dance wave", "dancewave"], "#06263A", "#0A4E68", "#40B3C2", "#EAFDFF", 190.0, Motif::Wave, Place::Bottom, 0.36),
-            // A personal channel on the Russian 101.ru directory.
+            // Free Rock, a listener-made channel on 101.ru.
             known_station(&["101.ru"], "#390D13", "#72161C", "#C08A55", "#FFF0E6", 200.0, Motif::Blocks, Place::BottomRight, 0.40),
             // A private Icecast host that played soul and boogie.
             known_station(&["radioboss", "185.64.76.49"], "#1B1B1F", "#2E2C35", "#C9A227", "#F5F0E2", 180.0, Motif::Disc, Place::Right, 0.34),
