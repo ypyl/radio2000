@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **Changing station stops the one before it.** Pressing another card used to
+  leave up to two seconds of the old station playing over the new one, the length
+  of the buffer the sink keeps ahead of the device. The switch is now immediate,
+  and nothing from the station you left reaches the output.
+
 - **The volume rail spans the range you use, on a taper.** The number under the
   rail is a position, not a share of the loudness: the first step plays at 0.0009
   amplitude, the top at half amplitude, and the square in between. The quiet

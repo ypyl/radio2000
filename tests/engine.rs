@@ -108,6 +108,7 @@ impl<R: Read> Read for Counted<R> {
 struct Counter {
     samples: usize,
     flushes: usize,
+    finished: bool,
     /// Clears the pause flag once this many flushes have happened.
     resume_after: Option<(usize, Arc<AtomicBool>)>,
 }
@@ -132,8 +133,36 @@ impl Sink for Counter {
     }
 
     fn finish(&mut self) -> radio2000::Result<()> {
+        self.finished = true;
         Ok(())
     }
+}
+
+/// A listen the listener stopped drops what the sink had buffered, so the next
+/// station does not start over the last one's tail.
+#[test]
+fn a_stopped_listen_drops_what_it_buffered() {
+    let stop = AtomicBool::new(false);
+    let mut sink = Counter::default();
+    let file = File::open(fixture()).expect("the tone fixture is missing");
+
+    engine::play_until(
+        file,
+        &mut sink,
+        None,
+        &stop,
+        &AtomicBool::new(false),
+        &mut |progress| {
+            if let engine::Progress::Second(1) = progress {
+                stop.store(true, Ordering::Relaxed);
+            }
+        },
+    )
+    .expect("the stopped play failed");
+
+    assert!(sink.samples > 0, "nothing played before the stop");
+    assert_eq!(sink.flushes, 1, "the buffered audio was not dropped");
+    assert!(sink.finished, "the sink was not closed");
 }
 
 /// Scenario: a paused station goes silent.
