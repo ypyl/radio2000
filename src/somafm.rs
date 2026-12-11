@@ -112,7 +112,7 @@ pub fn import(base: &str, out: &Path) -> Result<Imported> {
     if let Some(parent) = out.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(out, text)?;
+    crate::store::write_atomically(out, &text)?;
     Ok(Imported {
         path: out.to_path_buf(),
         written: entries.len(),

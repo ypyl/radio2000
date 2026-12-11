@@ -142,6 +142,31 @@ fn a_directory_that_cannot_be_reached_writes_nothing() {
     assert!(!out.exists(), "a playlist was written anyway");
 }
 
+/// A write that cannot finish leaves the playlist that was already there.
+#[test]
+fn a_write_that_cannot_finish_leaves_the_old_playlist_alone() {
+    let port = serve(routes("One"));
+    let out = output("import-half-written.m3u8");
+    let kept = "#EXTM3U\n#EXTINF:-1,Kept\nhttp://stream.test/kept\n";
+    std::fs::write(&out, kept).expect("cannot write the old playlist");
+
+    // The import writes beside the playlist and renames over it. A directory on
+    // that path is a write that cannot finish.
+    let temp = PathBuf::from(".tmp").join("import-half-written.m3u8.tmp");
+    let _ = std::fs::remove_dir_all(&temp);
+    std::fs::create_dir(&temp).expect("cannot make the blocking directory");
+
+    somafm::import(&format!("http://127.0.0.1:{port}"), &out)
+        .expect_err("the import wrote through a failed temporary file");
+
+    assert_eq!(
+        std::fs::read_to_string(&out).expect("the old playlist is gone"),
+        kept
+    );
+    std::fs::remove_dir(&temp).ok();
+    let _ = std::fs::remove_file(out);
+}
+
 /// A directory that resolves nothing must not replace a good playlist.
 #[test]
 fn an_import_that_resolves_nothing_leaves_the_old_file_alone() {
