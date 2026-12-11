@@ -42,9 +42,11 @@ plays and `Play` while it is paused.
   been tested with have a hand-picked cover each, and a station outside that set
   gets one derived from its address, so a card is never a grey box. Covers are
   drawn in code from a table in `src/scene.rs`, not loaded as images.
-- The playing card is marked by its own ink: a 2-point ring round the card and a
-  `▶` in the top-right corner. A paused station shows `❚❚` there.
-- A card carries one short line only when something is happening to it: `paused`,
+- The playing card is the one card that stands out: it alone keeps its full
+  strength, it carries a 3-point ring in its own ink, and every other card is
+  drawn at 70 per cent. A board with nothing playing is even, and a paused station
+  keeps the highlight because it is still the station the listener is on.
+- The card carries one short line only when something is happening to it: `paused`,
   the reconnect message, or the failure sentence. The style, the now-playing
   title, the format line and the listening time are not written on a card.
 - The name is 13 points, weight 600, at most two lines, in the cover's ink. The
@@ -68,9 +70,10 @@ card.
 
 1. A cover's colours belong to its station, not to a state. The interface accent
    is the one colour that means "interactive": the level on the rail. The playing
-   card is marked with its own ink, which reads on any cover.
-2. Colour never carries a state on its own. A playing card has a ring and a mark;
-   a paused card has a pause mark; a failed card has a sentence.
+   card is marked by its ring and by the rest of the board receding, never by a
+   colour of its own.
+2. Colour never carries a state on its own. A playing card keeps full strength and
+   a ring; a paused card has a sentence; a failed card has a sentence.
 3. States are instant on cards, so nothing trails the pointer.
 4. A new surface or state colour comes from `chrome()` and is written into this
    file. Cover colours come from the cover table and are checked against the

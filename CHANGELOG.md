@@ -5,6 +5,12 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The playing card stands out.** The small `▶` in the card's corner was easy to
+  miss, so it is gone. Now the whole board is drawn a little quieter and the
+  playing station is the one card at full strength, framed by a thicker ring. A
+  paused station stays the highlighted card, and its `paused` line says why it is
+  silent.
+
 - **A card calls its station by its real name.** Three of the playlist's titles
   were a directory id or another station's name: `atr1e8aswa5tv (radiojar)` is
   Size Radio, `BAGeL Radio`'s stream is Black Rock FM, and `101.ru personal
