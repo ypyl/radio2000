@@ -19,14 +19,26 @@ use crate::resample::{Converter, Format};
 /// The loudest the output plays, as a percentage.
 pub const FULL: u32 = 100;
 
-/// One sample at a volume percentage. Zero is silence and full is unchanged.
+/// What the first step above silent plays, as a fraction of full amplitude.
+const QUIETEST: f32 = 0.0009;
+/// What the top of the rail plays. A desktop listener never needs full, so the
+/// rail stops at half amplitude.
+const LOUDEST: f32 = 0.5;
+
+/// One sample at a volume percentage. Zero is silence and the top of the rail is
+/// half amplitude.
 ///
-/// The setting is a position on a tapered scale, not a fraction of full
-/// amplitude: the sound follows the square of its fraction, which puts the quiet
-/// end where a listener can actually use it.
+/// The setting is a position on a tapered scale, not a fraction of full: the rail
+/// spans the range a listener uses, from [`QUIETEST`] at its first step to
+/// [`LOUDEST`] at the top, and divides it by the square of the position.
 pub fn scale(sample: f32, volume: u32) -> f32 {
-    let position = volume.min(FULL) as f32 / FULL as f32;
-    sample * position * position
+    let step = volume.min(FULL);
+    if step == 0 {
+        return 0.0;
+    }
+    // The first step is the quiet end; the top is the loud one.
+    let span = (step - 1) as f32 / (FULL - 1) as f32;
+    sample * (QUIETEST + (LOUDEST - QUIETEST) * span * span)
 }
 
 /// A destination for interleaved `f32` samples.
@@ -331,21 +343,26 @@ mod tests {
     /// Scenario: the volume scales the sound.
     #[test]
     fn the_volume_scales_every_sample() {
-        assert_eq!(scale(0.5, FULL), 0.5);
-        // Half the rail is a quarter of the amplitude.
-        assert_eq!(scale(0.5, 50), 0.125);
-        assert_eq!(scale(-0.5, 50), -0.125);
         assert_eq!(scale(0.5, 0), 0.0);
-        // A percentage past full is full, not a boost.
-        assert_eq!(scale(0.5, 500), 0.5);
+        // Half the rail is about a quarter of the top, not half amplitude.
+        let half = scale(1.0, 50);
+        assert!((half - 0.125).abs() < 0.005, "half is {half}");
+        // A percentage past the top is the top, not a boost.
+        assert_eq!(scale(0.5, 500), 0.25);
     }
 
     /// Scenario: the low settings are quiet.
     #[test]
     fn the_low_settings_are_quiet() {
-        assert!((scale(1.0, 10) - 0.01).abs() < 1e-6);
-        assert!((scale(1.0, 3) - 0.0009).abs() < 1e-7);
-        assert!(scale(1.0, 50) < 0.3, "half the rail is not a taper");
+        assert!((scale(1.0, 1) - 0.0009).abs() < 1e-6);
+        assert!(scale(1.0, 50) < 0.2, "half the rail is not a taper");
+    }
+
+    /// Scenario: the top of the rail is half amplitude.
+    #[test]
+    fn the_top_of_the_rail_is_half_amplitude() {
+        assert_eq!(scale(1.0, FULL), 0.5);
+        assert_eq!(scale(-1.0, FULL), -0.5);
     }
 
     #[test]

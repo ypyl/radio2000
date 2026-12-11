@@ -5,11 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
-- **The volume rail is a taper, not a fraction.** The number under the rail is a
-  position from 0 to 100, and the sound follows its square: the 3 per cent that
-  was plainly audible is now a quiet night level, half the rail plays at a quarter
-  of full amplitude, and full is unchanged. Nothing about the rail or the saved
-  setting moves.
+- **The volume rail spans the range you use, on a taper.** The number under the
+  rail is a position, not a share of the loudness: the first step plays at 0.0009
+  amplitude, the top at half amplitude, and the square in between. The quiet
+  levels are no longer squeezed into the first two points, and full amplitude is
+  out of reach from the rail.
 
 - **The window's title says what is playing.** While a station plays, the title
   bar, the taskbar and Alt-Tab carry the station's own name and the track it
