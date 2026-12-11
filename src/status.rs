@@ -51,7 +51,7 @@ impl TitleLine {
 }
 
 /// How much of a station's title the now-playing line shows.
-const TITLE_LIMIT: usize = 200;
+pub(crate) const TITLE_LIMIT: usize = 200;
 
 /// Keeps what one line can hold: no control characters, one space between
 /// words, and a bounded length.
