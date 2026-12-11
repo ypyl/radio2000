@@ -18,30 +18,30 @@ The window, on a playlist:
 cargo run -- --playlist tests/fixtures/radio-playlist.m3u8
 ```
 
-The stations are cards, five to a line. Press a card to play that station; press
-it again to pause, and once more to come back at live. The playing card carries
-the now-playing title, the format line and the listening time, and the volume is
-the vertical rail on the left: click it or drag it. A station's style is what it
-announced in its `icy-genre` header or what its directory said, and it is kept
-between sessions.
+The stations are cards, five to a line, each with an abstract cover of its own and
+the station's name alone in the middle. Press a card to play that station; press
+it again to pause, and once more to come back at live. The playing card carries a
+ring and a `▶`; a paused, reconnecting or failed station keeps one short line
+under its name. The volume is the vertical rail on the right: click it or drag
+it. A station's style is still learned from its `icy-genre` header or its
+directory and kept between sessions, though no card writes it down.
 
 A station that drops is started again after a second, then with a longer wait
 each time, up to five attempts; the line says `reconnecting in 4s (attempt 3)`
 while it waits. A station that keeps its connection open and sends nothing for
 ten seconds counts as dropped, so dead air becomes a retry instead of silence.
 
-Pause silences the station without dropping it, and freezes the listening time;
-Play comes back at live rather than where it stopped. The slider beside it sets
-the volume from silent to full, and the volume stays when you change station and
-when you start the app again.
+Pause silences the station without dropping it; Play comes back at live rather
+than where it stopped. The rail sets the volume from silent to full, and the
+volume stays when you change station and when you start the app again.
 
 A station that sends a rate or a channel count the sound device does not offer,
 such as 101.ru's 22050 Hz mono, is converted to the device's own format instead
 of being refused.
 
 Close the app and open it again and the station you had selected is selected,
-still silent, with the sort you left. That is the whole of what it remembers,
-in `%APPDATA%\radio2000\state.conf`.
+still silent. That is the whole of what it remembers, in
+`%APPDATA%\radio2000\state.conf`.
 
 The window's layout and its text are checked without a screen: the tests render
 a frame and read the rows and the labels out of it, so `cargo test` covers the

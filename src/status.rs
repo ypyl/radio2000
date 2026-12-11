@@ -18,34 +18,9 @@ pub fn line(codec: Option<&str>, bitrate: Option<&str>, sample_rate: u32, channe
     format!("{codec} | {bitrate} | {sample_rate} Hz | {layout}")
 }
 
-/// The whole line: the format, then how long this station has been playing.
-pub fn playing(
-    codec: Option<&str>,
-    bitrate: Option<&str>,
-    sample_rate: u32,
-    channels: u16,
-    seconds: u64,
-) -> String {
-    format!(
-        "{} | {}",
-        line(codec, bitrate, sample_rate, channels),
-        elapsed(seconds)
-    )
-}
-
 /// The line while a retry waits, so the listener knows why the sound stopped.
 pub fn reconnecting(attempt: u32, seconds: u64) -> String {
     format!("reconnecting in {seconds}s (attempt {attempt})")
-}
-
-/// Listening time as hours, minutes and seconds. Hours grow past two digits.
-pub fn elapsed(seconds: u64) -> String {
-    format!(
-        "{:02}:{:02}:{:02}",
-        seconds / 3600,
-        seconds / 60 % 60,
-        seconds % 60
-    )
 }
 
 /// The last title the station announced.
@@ -154,15 +129,6 @@ mod tests {
         );
     }
 
-    /// Scenario: the listening time is shown as hours, minutes and seconds.
-    #[test]
-    fn the_listening_time_is_shown_as_hours_minutes_and_seconds() {
-        assert_eq!(elapsed(0), "00:00:00");
-        assert_eq!(elapsed(9), "00:00:09");
-        assert_eq!(elapsed(3851), "01:04:11");
-        assert_eq!(elapsed(360_000), "100:00:00");
-    }
-
     /// Scenario: the window says the station is reconnecting.
     #[test]
     fn the_reconnect_line_names_the_wait_and_the_attempt() {
@@ -170,14 +136,6 @@ mod tests {
             reconnecting(3, 4),
             "reconnecting in 4s (attempt 3)",
             "the line a listener reads while a retry waits"
-        );
-    }
-
-    #[test]
-    fn the_playing_line_ends_with_the_listening_time() {
-        assert_eq!(
-            playing(Some("MP3"), Some("128"), 44_100, 2, 65),
-            "MP3 | 128 kbps | 44100 Hz | stereo | 00:01:05"
         );
     }
 }

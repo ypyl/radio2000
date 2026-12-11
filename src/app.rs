@@ -1,12 +1,12 @@
 //! The window: a board of station cards, with the volume rail beside it.
 
 use rune::tok::{self, type_};
-use rune::{App, AppHandle, AppSpec, Color, Cx, El, GridTrack, Tx, col, el, row, text};
+use rune::{Align, App, AppHandle, AppSpec, Color, Cx, El, GridTrack, Tx, col, el, row, text};
 
-use crate::engine::StreamFormat;
 use crate::list::{StationList, row_id};
 use crate::player::{Event, Player};
 use crate::playlist::Entry;
+use crate::scene;
 use crate::sink;
 use crate::status;
 use crate::store::Store;
@@ -15,6 +15,8 @@ use crate::store::Store;
 const COLUMNS: usize = 5;
 /// The height of one card, in points.
 const CARD: f32 = 92.0;
+/// A card's corner radius, and the radius its cover is clipped to.
+const RADIUS: f32 = 8.0;
 
 /// Everything the window reads and changes.
 pub struct AppState {
@@ -26,10 +28,6 @@ pub struct AppState {
     failure: Option<(usize, String)>,
     /// The reconnect message, shown on the playing card.
     reconnecting: Option<String>,
-    format: Option<StreamFormat>,
-    /// Seconds played before the current connection started.
-    base: u64,
-    elapsed: u64,
     /// Where the last session is kept, when the app has a profile.
     store: Option<Store>,
     /// Whether the playing station's sound is stopped.
@@ -48,9 +46,6 @@ impl AppState {
             play_id: 0,
             failure: None,
             reconnecting: None,
-            format: None,
-            base: 0,
-            elapsed: 0,
             store: None,
             paused: false,
             volume: sink::FULL,
@@ -97,9 +92,6 @@ impl AppState {
         self.paused = false;
         self.failure = None;
         self.reconnecting = None;
-        self.format = None;
-        self.base = 0;
-        self.elapsed = 0;
 
         let Some(handle) = self.handle.clone() else {
             // No window attached (a test): the list state is all there is to set.
@@ -128,7 +120,6 @@ impl AppState {
     fn apply(&mut self, event: Event) -> bool {
         let id = match &event {
             Event::Started { id, .. }
-            | Event::Tick { id, .. }
             | Event::Title { id, .. }
             | Event::Reconnecting { id, .. }
             | Event::Failed { id, .. } => *id,
@@ -137,34 +128,12 @@ impl AppState {
             return false;
         }
         match event {
-            Event::Started {
-                codec,
-                bitrate,
-                genre,
-                sample_rate,
-                channels,
-                ..
-            } => {
+            Event::Started { genre, .. } => {
                 if let Some(genre) = genre {
                     self.learn_style(&genre);
                 }
-                self.list.set_format(codec, bitrate);
-                self.format = Some(StreamFormat {
-                    sample_rate,
-                    channels,
-                });
-                // A reconnect starts the play loop's count again at one, so the
-                // time already listened is carried into the new count.
-                self.base = self.elapsed;
                 self.reconnecting = None;
                 self.failure = None;
-                true
-            }
-            Event::Tick { seconds, .. } => {
-                if self.format.is_none() {
-                    return false;
-                }
-                self.elapsed = self.base + seconds;
                 true
             }
             Event::Title { title, .. } => self.list.set_title(&title),
@@ -177,9 +146,6 @@ impl AppState {
             Event::Failed { message, .. } => {
                 let entry = self.list.playing();
                 self.list.stop();
-                self.format = None;
-                self.base = 0;
-                self.elapsed = 0;
                 self.reconnecting = None;
                 self.failure = entry.map(|entry| (entry, message));
                 true
@@ -228,7 +194,7 @@ impl AppState {
         self.player.volume()
     }
 
-    /// The third line of a card: what is happening to its station, if anything.
+    /// The line under a station's name: what is happening to it, if anything.
     pub fn card_note(&self, row: usize) -> String {
         let Some(entry) = self.list.entry_at(row) else {
             return String::new();
@@ -247,24 +213,7 @@ impl AppState {
         if self.paused {
             return "paused".to_string();
         }
-        self.list.now_playing().unwrap_or_default().to_string()
-    }
-
-    /// The fourth line of a playing card: its format and the listening time.
-    pub fn card_facts(&self, row: usize) -> String {
-        if !self.list.is_playing(row) {
-            return String::new();
-        }
-        let Some(format) = self.format else {
-            return String::new();
-        };
-        status::playing(
-            self.list.codec(),
-            self.list.bitrate(),
-            format.sample_rate,
-            format.channels,
-            self.elapsed,
-        )
+        String::new()
     }
 
     /// Moves the selection without starting anything, for the headless test.
@@ -296,75 +245,82 @@ fn chrome(dark: bool) -> Chrome {
     }
 }
 
-/// One station's card.
+/// One station's card: its cover, its name, and what is happening to it.
 ///
 /// A card is a button in everything but name: it plays its station, and pressing
-/// it again pauses or resumes it. It carries that station's own facts, because
-/// this window has no other place to put them.
+/// it again pauses or resumes it. The cover carries the station's character, so
+/// the name is the only thing written on it.
 fn card(s: &AppState, at: usize, c: &Chrome) -> El {
     let Some(entry) = s.list.entry_at(at) else {
         return el();
     };
+    let title = s.list.title_at(at).unwrap_or_default();
+    let address = s.list.address_at(at).unwrap_or_default();
+    let cover = scene::for_station(title, address);
     let playing = s.list.is_playing(at);
-    let fill = if playing { c.t.press } else { c.t.card };
-    let border = if playing { c.accent } else { c.t.card_border };
     let mark = if playing {
         if s.is_paused() { "❚❚" } else { "▶" }
     } else {
         ""
     };
     let note = s.card_note(at);
-    let facts = s.card_facts(at);
 
-    let mut body = col()
-        .w_full()
-        .min_w(0.0)
-        .gap(1.0)
-        .child(
-            row()
-                .w_full()
-                .gap(6.0)
-                .center_y()
-                .child(
-                    text(s.list.title_at(at).unwrap_or_default())
-                        .font(type_::LABEL)
-                        .color(c.t.text)
-                        .truncate()
-                        .grow(1.0)
-                        .min_w(0.0),
-                )
-                .child(text(mark).font(type_::LABEL).color(c.accent)),
-        )
-        .child(
-            text(s.list.style_at(at).unwrap_or_default())
-                .font(type_::LABEL)
-                .color(c.t.text_secondary)
-                .truncate(),
-        );
+    let mut body = col().w_full().min_w(0.0).gap(2.0).center().child(
+        text(title)
+            .font(type_::TITLE)
+            .color(cover.ink)
+            .align(Align::Center)
+            .w_full()
+            .max_lines(2),
+    );
     if !note.is_empty() {
-        body = body.child(text(note).font(type_::LABEL).color(c.t.text).truncate());
-    }
-    if !facts.is_empty() {
         body = body.child(
-            text(facts)
+            text(note)
                 .font(type_::LABEL)
-                .color(c.t.text_secondary)
-                .truncate(),
+                .color(cover.ink.alpha(0.8))
+                .align(Align::Center)
+                .w_full()
+                .max_lines(1),
         );
     }
 
-    el().key(row_id(entry))
+    let card = el()
+        .key(row_id(entry))
         .w_full()
         .min_w(0.0)
         .h(CARD)
         .padding(10.0)
-        .radius(8.0)
-        .fill(fill)
-        .border(if playing { 1.5 } else { 1.0 }, border)
+        .radius(RADIUS)
+        .clip_rounded(RADIUS)
+        .fill(cover.from)
+        .linear_gradient(
+            cover.angle.to_radians(),
+            [(0.0, cover.from), (1.0, cover.to)],
+        )
+        .shape_with(move |size, _scale| scene::paint(cover, size))
+        .border(
+            if playing { 2.0 } else { 1.0 },
+            if playing {
+                cover.ink
+            } else {
+                cover.ink.alpha(0.12)
+            },
+        )
         .hover(c.t.hover)
         .press(c.t.press)
         .on_press(move |s: &mut AppState, _tx: &mut Tx| s.press_row(at))
-        .child(body)
+        .child(body);
+
+    if mark.is_empty() {
+        return card;
+    }
+    card.child(
+        text(mark)
+            .key(format!("mark-{entry}"))
+            .font(type_::LABEL)
+            .color(cover.ink)
+            .pin(None, Some(-4.0), Some(-2.0), None),
+    )
 }
 
 /// The stations, as cards, in the playlist's order, five to a line.
@@ -498,12 +454,7 @@ mod tests {
     fn started(state: &mut AppState) {
         state.apply(Event::Started {
             id: 0,
-            name: Some("Station 0".into()),
-            codec: Some("MP3".into()),
-            bitrate: Some("128".into()),
             genre: Some("Ambient".into()),
-            sample_rate: 44_100,
-            channels: 2,
         });
     }
 
@@ -586,6 +537,21 @@ mod tests {
         assert!(!state.is_paused(), "the third press did not resume");
     }
 
+    /// Scenario: a paused station says it is paused
+    #[test]
+    fn a_paused_station_says_it_is_paused() {
+        let mut state = window();
+        state.press_row(0);
+
+        assert_eq!(state.card_note(0), "paused");
+        assert_eq!(state.card_note(1), "", "another card picked up the note");
+        assert_eq!(
+            state.list().playing(),
+            Some(0),
+            "the board lost the station"
+        );
+    }
+
     #[test]
     fn a_new_station_plays_even_when_the_last_one_was_paused() {
         let mut state = window();
@@ -598,55 +564,9 @@ mod tests {
         assert_eq!(state.list().playing(), Some(1));
     }
 
-    /// Scenario: the playing card says what is playing.
+    /// Scenario: a station being retried says so
     #[test]
-    fn the_playing_card_shows_the_format_and_the_time() {
-        let mut state = window();
-        started(&mut state);
-
-        assert_eq!(
-            state.card_facts(0),
-            "MP3 | 128 kbps | 44100 Hz | stereo | 00:00:00"
-        );
-        assert_eq!(state.card_facts(1), "");
-    }
-
-    /// Scenario: the listening time starts again with a new station.
-    #[test]
-    fn the_listening_time_starts_again_with_a_new_station() {
-        let mut state = window();
-        started(&mut state);
-        assert!(state.apply(Event::Tick { id: 0, seconds: 65 }));
-        assert!(state.card_facts(0).ends_with("00:01:05"));
-
-        state.play(1);
-        started(&mut state);
-        assert!(state.card_facts(1).ends_with("00:00:00"));
-        assert_eq!(state.card_facts(0), "");
-    }
-
-    #[test]
-    fn the_listening_time_survives_a_reconnect() {
-        let mut state = window();
-        started(&mut state);
-        assert!(state.apply(Event::Tick { id: 0, seconds: 65 }));
-
-        assert!(state.apply(Event::Reconnecting {
-            id: 0,
-            attempt: 1,
-            seconds: 1
-        }));
-        started(&mut state);
-        assert!(state.apply(Event::Tick { id: 0, seconds: 1 }));
-        assert!(
-            state.card_facts(0).ends_with("00:01:06"),
-            "the time fell back: {}",
-            state.card_facts(0)
-        );
-    }
-
-    #[test]
-    fn the_card_says_when_the_station_is_reconnecting() {
+    fn a_station_being_retried_says_so() {
         let mut state = window();
         started(&mut state);
         assert!(state.apply(Event::Reconnecting {
@@ -671,8 +591,9 @@ mod tests {
         assert_eq!(state.card_note(0), "", "the message is still there");
     }
 
+    /// Scenario: a station that failed says why
     #[test]
-    fn a_failure_is_reported_on_the_stations_card() {
+    fn a_station_that_failed_says_why() {
         let mut state = window();
         assert!(state.apply(Event::Failed {
             id: 0,
@@ -680,27 +601,19 @@ mod tests {
         }));
         assert_eq!(state.card_note(0), "the station answered 403");
         assert_eq!(state.list().playing(), None);
-        assert!(!state.apply(Event::Tick { id: 0, seconds: 3 }));
+        assert_eq!(state.card_note(1), "", "another card picked up the note");
     }
 
     #[test]
     fn nothing_is_said_on_a_card_that_is_not_playing() {
         let state = AppState::for_test(entries(3));
         assert_eq!(state.card_note(0), "");
-        assert_eq!(state.card_facts(0), "");
     }
 
+    /// The style is still kept for the next session, even though the card no
+    /// longer writes it down.
     #[test]
-    fn a_tick_from_a_replaced_listen_is_ignored() {
-        let mut state = window();
-        started(&mut state);
-        assert!(!state.apply(Event::Tick { id: 7, seconds: 3 }));
-        assert!(state.card_facts(0).ends_with("00:00:00"));
-    }
-
-    /// Scenario: a style a station announces appears on its card.
-    #[test]
-    fn a_style_a_station_announces_appears_on_its_card() {
+    fn a_style_a_station_announces_is_remembered() {
         let store = store("app-style.conf");
         let mut state = AppState::restored(entries(3), None, store);
         state.play(1);
@@ -712,19 +625,10 @@ mod tests {
         assert_eq!(restored.list().style_at(1), Some("Ambient"));
     }
 
-    /// Scenario: a station with no known style shows nothing.
     #[test]
-    fn a_station_with_no_known_style_shows_nothing() {
+    fn a_station_that_announces_no_style_has_none() {
         let mut state = window();
-        state.apply(Event::Started {
-            id: 0,
-            name: None,
-            codec: Some("MP3".into()),
-            bitrate: Some("128".into()),
-            genre: None,
-            sample_rate: 44_100,
-            channels: 2,
-        });
+        state.apply(Event::Started { id: 0, genre: None });
         assert_eq!(state.list().style_at(0), None);
         assert_eq!(state.list().playing(), Some(0));
     }
@@ -864,5 +768,62 @@ mod tests {
             h
         );
         assert!(w > 0.0, "the rail has no width");
+    }
+
+    /// Each card carries its station's name, and the cover is painted under it.
+    #[test]
+    fn every_card_carries_its_stations_name() {
+        let rt = framed(27);
+        let tree = rt.accessibility_tree();
+        for row in 0..27 {
+            assert!(
+                rt.presented(&row_id(row)).is_some(),
+                "card {row} is not in the frame"
+            );
+            let name = format!("Station {row}");
+            assert!(
+                tree.nodes
+                    .iter()
+                    .any(|(_, node)| node.value() == Some(name.as_str())),
+                "card {row} does not show its name"
+            );
+        }
+    }
+
+    /// The playing card carries a mark in its top-right corner, and a card that
+    /// is not playing carries none.
+    #[test]
+    fn the_playing_mark_sits_in_the_corner_of_its_card() {
+        let mut state = AppState::for_test(entries(3));
+        state.play(1);
+        let mut rt = rune::Runtime::new(
+            state,
+            view,
+            WINDOW,
+            rune::Env {
+                system_dark: false,
+                scale: 1.0,
+            },
+        );
+        rt.frame(0.0);
+
+        let (card, _) = rt
+            .presented(&row_id(1))
+            .expect("the card is not in the frame");
+        let (mark, _) = rt
+            .presented("mark-1")
+            .expect("the playing card carries no mark");
+        assert!(
+            mark[0] + mark[2] > card[0] + card[2] * 0.80,
+            "the mark is not on the right: {mark:?} in {card:?}"
+        );
+        assert!(
+            mark[1] + mark[3] < card[1] + card[3] * 0.35,
+            "the mark is not at the top: {mark:?} in {card:?}"
+        );
+        assert!(
+            rt.presented("mark-0").is_none(),
+            "a card that is not playing carries a mark"
+        );
     }
 }

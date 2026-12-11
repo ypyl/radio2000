@@ -5,6 +5,14 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **Every station card is its own cover.** The board of identical white cards is
+  now a board of small abstract covers: a colour wash and a quiet geometric shape
+  picked for what each of the 27 stations plays, with the station's name alone in
+  the middle. The playing card is marked with a ring and a `▶`, a paused or failed
+  station keeps one short line under its name, and the style, track, codec and
+  listening-time lines are gone. A station the app does not know still gets a
+  cover, drawn from its address.
+
 - **The volume rail runs down the right edge, and every card is the same width.**
   The rail is as tall as the window instead of a short stub on the left, so the
   whole edge is the target, and the board keeps the room. The last line of the

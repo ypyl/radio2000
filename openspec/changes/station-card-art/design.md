@@ -25,32 +25,32 @@ the label under each card in the preview carried the same note.
 
 | # | Station | What it plays | Wash (top to bottom) | Accent | Motif | Where | Ink |
 |---|---|---|---|---|---|---|---|
-| 1 | Size Radio | 70s funk/soul crate: soul, electro, hip hop | `#3A160D` → `#6E2A0F` | `#E08A2E` | disc | top right | `#FFF4E4` |
+| 1 | Size Radio | 70s funk/soul crate: soul, electro, hip hop | `#3A160D` → `#6E2A0F` | `#DA862D` | disc | top right | `#FFF4E4` |
 | 2 | CINEMIX Radio | film and television soundtracks | `#101218` → `#241A28` | `#C9A45C` | rays | top left | `#FFF6E8` |
 | 3 | Dance FM | hit dance music, remixes and DJ sets | `#2A0F55` → `#5C1770` | `#FF4FD8` | bars | bottom | `#FFF0FB` |
-| 4 | Code Radio | instrumental downtempo for coding | `#0C1A1A` → `#102A26` | `#3ED598` | grid | top right | `#E8FFF4` |
-| 5 | Generation Dance | dance, eurodance, trance, hands-up | `#131848` → `#2335A0` | `#61E4FF` | rays | bottom left | `#F0FAFF` |
+| 4 | Code Radio | instrumental downtempo for coding | `#0C1A1A` → `#102A26` | `#3AC990` | grid | top right | `#E8FFF4` |
+| 5 | Generation Dance | dance, eurodance, trance, hands-up | `#131848` → `#2335A0` | `#4EB8D1` | rays | bottom left | `#F0FAFF` |
 | 6 | Groove Salad | ambient and downtempo beats | `#E6EBD9` → `#B7C79A` | `#6F8A4A` | dunes | bottom | `#1C2A16` |
-| 7 | Dance Wave! | dance, house, deep house, trance | `#06263A` → `#0A4E68` | `#4FD8E8` | wave | bottom | `#EAFDFF` |
-| 8 | 101.ru | a personal channel on the 101.ru directory | `#390D13` → `#72161C` | `#F2D7A8` | blocks | bottom right | `#FFF0E6` |
+| 7 | Dance Wave! | dance, house, deep house, trance | `#06263A` → `#0A4E68` | `#40B3C2` | wave | bottom | `#EAFDFF` |
+| 8 | 101.ru | a personal channel on the 101.ru directory | `#390D13` → `#72161C` | `#C08A55` | blocks | bottom right | `#FFF0E6` |
 | 9 | RadioBOSS Stream | a private host; soul and boogie heard | `#1B1B1F` → `#2E2C35` | `#C9A227` | disc | right | `#F5F0E2` |
 | 10 | Left Coast 70s | mellow seventies album rock | `#F8E9C9` → `#E7B25E` | `#C4472E` | sun | top right | `#2A1A0E` |
 | 11 | Deep Space One | deep ambient, experimental, space music | `#060A1C` → `#141040` | `#8A6CFF` | rings | right | `#EDE9FF` |
-| 12 | Drone Zone | atmospheric textures, minimal beats | `#232F39` → `#37444F` | `#A8C6D6` | rings | left | `#EFF5F8` |
-| 13 | Space Station Soma | spaced-out ambient and mid-tempo electronica | `#091026` → `#161D48` | `#6FE3FF` | grid | bottom left | `#E9F3FF` |
-| 14 | DEF CON Radio | music for hacking, electronic | `#0A0A0B` → `#151719` | `#9EFF3B` | bands | bottom left | `#EFFFE0` |
+| 12 | Drone Zone | atmospheric textures, minimal beats | `#232F39` → `#37444F` | `#95B0BF` | rings | left | `#EFF5F8` |
+| 13 | Space Station Soma | spaced-out ambient and mid-tempo electronica | `#091026` → `#161D48` | `#58B5CD` | grid | bottom left | `#E9F3FF` |
+| 14 | DEF CON Radio | music for hacking, electronic | `#0A0A0B` → `#151719` | `#75BF2B` | bands | bottom left | `#EFFFE0` |
 | 15 | Thistle Radio | music from Celtic roots and branches | `#1A2A21` → `#2C3D28` | `#8FA96B` | dunes | bottom | `#F0F5E8` |
-| 16 | Folk Forward | indie folk, alt-folk and folk classics | `#2C221A` → `#5A3D22` | `#D8B27A` | peaks | bottom | `#FFF3E0` |
+| 16 | Folk Forward | indie folk, alt-folk and folk classics | `#2C221A` → `#5A3D22` | `#B69666` | peaks | bottom | `#FFF3E0` |
 | 17 | The Trip | progressive house and trance | `#190B38` → `#31196A` | `#B06CFF` | rings | right | `#F2ECFF` |
-| 18 | Fluid | instrumental hip hop, future soul | `#0B282C` → `#11464B` | `#56E0C0` | wave | bottom | `#E8FFF8` |
-| 19 | Suburbs of Goa | desi-influenced Asian world beats | `#2A0D2E` → `#6A2434` | `#FFB35C` | rays | top right | `#FFF0E0` |
-| 20 | Reggae | reggae, ska and rocksteady classics | `#0D1F12` → `#1E3A1C` | `#E8C04A` | bands | bottom right | `#F2FFE8` |
+| 18 | Fluid | instrumental hip hop, future soul | `#0B282C` → `#11464B` | `#46BAA0` | wave | bottom | `#E8FFF8` |
+| 19 | Suburbs of Goa | desi-influenced Asian world beats | `#2A0D2E` → `#6A2434` | `#D1924F` | rays | top right | `#FFF0E0` |
+| 20 | Reggae | reggae, ska and rocksteady classics | `#0D1F12` → `#1E3A1C` | `#C2A13E` | bands | bottom right | `#F2FFE8` |
 | 21 | Illinois Street Lounge | bachelor pad, exotica, vintage | `#E2EFEA` → `#A7CEC6` | `#E4765E` | blocks | bottom right | `#12302C` |
-| 22 | Mission Control | NASA and space explorers, ambient electronic | `#0A192C` → `#102C4A` | `#FF8A3D` | disc | top right | `#E9F2FF` |
-| 23 | Chillits | chill, camping and bootleg mixes | `#231031` → `#4A2342` | `#FF9E7A` | dunes | bottom | `#FFF0F0` |
+| 22 | Mission Control | NASA and space explorers, ambient electronic | `#0A192C` → `#102C4A` | `#F3843C` | disc | top right | `#E9F2FF` |
+| 23 | Chillits | chill, camping and bootleg mixes | `#231031` → `#4A2342` | `#E48D6E` | dunes | bottom | `#FFF0F0` |
 | 24 | Metal Detector | black to doom, thrash to sludge, industrial | `#0B0B0D` → `#1D1416` | `#C2283A` | peaks | bottom | `#F5EDED` |
 | 25 | BAGeL Radio | its stream is Black Rock FM: eclectic | `#1B0D23` → `#3E1B33` | `#E3703A` | sun | right | `#FFF0E8` |
-| 26 | Boot Liquor | americana roots for cowhands and cowpokes | `#241A12` → `#3E2C1B` | `#D9A05B` | bands | bottom | `#FFF4E4` |
+| 26 | Boot Liquor | americana roots for cowhands and cowpokes | `#241A12` → `#3E2C1B` | `#C08A4E` | bands | bottom | `#FFF4E4` |
 | 27 | Xmas in Frisko | eclectic holiday mix | `#0D2417` → `#143320` | `#D93A3A` | rays | top right | `#F5FFF0` |
 
 Two things worth knowing about the list, because they are not what the titles say:
