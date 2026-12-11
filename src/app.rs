@@ -17,6 +17,9 @@ const COLUMNS: usize = 5;
 const CARD: f32 = 92.0;
 /// A card's corner radius, and the radius its cover is clipped to.
 const RADIUS: f32 = 8.0;
+/// How strongly every card that is not the playing one is drawn, so the one
+/// that is stands out without the board losing its colours.
+const RECEDED: f32 = 0.70;
 
 /// Everything the window reads and changes.
 pub struct AppState {
@@ -260,11 +263,6 @@ fn card(s: &AppState, at: usize, c: &Chrome) -> El {
     let cover = scene::for_station(&station.title, &station.address);
     let name = station.name();
     let playing = s.list.is_playing(at);
-    let mark = if playing {
-        if s.is_paused() { "❚❚" } else { "▶" }
-    } else {
-        ""
-    };
     let note = s.card_note(at);
 
     let mut body = col().w_full().min_w(0.0).gap(2.0).center().child(
@@ -286,8 +284,7 @@ fn card(s: &AppState, at: usize, c: &Chrome) -> El {
         );
     }
 
-    let card = el()
-        .key(row_id(entry))
+    el().key(row_id(entry))
         .w_full()
         .min_w(0.0)
         .h(CARD)
@@ -301,28 +298,24 @@ fn card(s: &AppState, at: usize, c: &Chrome) -> El {
         )
         .shape_with(move |size, _scale| scene::paint(cover, size))
         .border(
-            if playing { 2.0 } else { 1.0 },
+            if playing { 3.0 } else { 1.0 },
             if playing {
                 cover.ink
             } else {
                 cover.ink.alpha(0.12)
             },
         )
+        // The board goes quiet around the one card the listener is on, and stays
+        // even while nothing is playing.
+        .opacity(if s.list.playing().is_some() && !playing {
+            RECEDED
+        } else {
+            1.0
+        })
         .hover(c.t.hover)
         .press(c.t.press)
         .on_press(move |s: &mut AppState, _tx: &mut Tx| s.press_row(at))
-        .child(body);
-
-    if mark.is_empty() {
-        return card;
-    }
-    card.child(
-        text(mark)
-            .key(format!("mark-{entry}"))
-            .font(type_::LABEL)
-            .color(cover.ink)
-            .pin(None, Some(-4.0), Some(-2.0), None),
-    )
+        .child(body)
 }
 
 /// The stations, as cards, in the playlist's order, five to a line.
@@ -832,12 +825,39 @@ mod tests {
         );
     }
 
-    /// The playing card carries a mark in its top-right corner, and a card that
-    /// is not playing carries none.
+    /// Scenario: the playing card stands out from the board
     #[test]
-    fn the_playing_mark_sits_in_the_corner_of_its_card() {
+    fn the_playing_card_stands_out_from_the_board() {
+        let rt = framed_playing(3, 1);
+
+        assert_opacity(&rt, 1, 1.0, "the playing card is held back");
+        for row in [0, 2] {
+            assert_opacity(&rt, row, RECEDED, "a card that is not playing stands out");
+        }
+    }
+
+    /// Scenario: a board with nothing playing is even
+    #[test]
+    fn a_board_with_nothing_playing_is_even() {
+        let rt = framed(3);
+
+        for row in 0..3 {
+            assert_opacity(&rt, row, 1.0, "an idle card is held back");
+        }
+        assert!(
+            rt.presented("mark-0").is_none(),
+            "an idle card carries a mark"
+        );
+    }
+
+    /// Scenario: a paused station is still the marked card
+    #[test]
+    fn a_paused_station_is_still_the_marked_card() {
         let mut state = AppState::for_test(entries(3));
         state.play(1);
+        state.press_row(1);
+        assert!(state.is_paused());
+
         let mut rt = rune::Runtime::new(
             state,
             view,
@@ -849,23 +869,44 @@ mod tests {
         );
         rt.frame(0.0);
 
-        let (card, _) = rt
-            .presented(&row_id(1))
-            .expect("the card is not in the frame");
-        let (mark, _) = rt
-            .presented("mark-1")
-            .expect("the playing card carries no mark");
+        assert_eq!(opacity(&rt, 1), 1.0, "the paused card lost the highlight");
+        assert!(opacity(&rt, 0) < 1.0, "the board did not recede");
         assert!(
-            mark[0] + mark[2] > card[0] + card[2] * 0.80,
-            "the mark is not on the right: {mark:?} in {card:?}"
+            rt.presented("mark-1").is_none(),
+            "the playing card carries a corner mark"
         );
+    }
+
+    /// Asserts a card's presented opacity within a hundredth.
+    fn assert_opacity(rt: &rune::Runtime<AppState>, row: usize, want: f32, what: &str) {
+        let got = opacity(rt, row);
         assert!(
-            mark[1] + mark[3] < card[1] + card[3] * 0.35,
-            "the mark is not at the top: {mark:?} in {card:?}"
+            (got - want).abs() < 0.01,
+            "{what}: card {row} is at {got}, not {want}"
         );
-        assert!(
-            rt.presented("mark-0").is_none(),
-            "a card that is not playing carries a mark"
+    }
+
+    /// The presented opacity of a card, 1.0 when nothing holds it back.
+    fn opacity(rt: &rune::Runtime<AppState>, row: usize) -> f32 {
+        rt.presented(&row_id(row))
+            .unwrap_or_else(|| panic!("card {row} is not in the frame"))
+            .1
+    }
+
+    /// A frame with one station playing.
+    fn framed_playing(count: usize, playing: usize) -> rune::Runtime<AppState> {
+        let mut state = AppState::for_test(entries(count));
+        state.play(playing);
+        let mut rt = rune::Runtime::new(
+            state,
+            view,
+            WINDOW,
+            rune::Env {
+                system_dark: false,
+                scale: 1.0,
+            },
         );
+        rt.frame(0.0);
+        rt
     }
 }
