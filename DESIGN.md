@@ -35,15 +35,21 @@ plays and `Play` while it is paused.
 ## The board
 
 - Every station is a card, five to a line, in the playlist's order.
-- A card is a control, so it is a control surface: the card white, a hairline
-  border, a hover and a press overlay. It is never a flat grey block.
-- The playing card is the one card that looks different: the surface steps to
-  the press tint, the border takes the accent, and a `▶` sits beside its name.
-  A paused station shows `❚❚` and says `paused` on its note line.
-- A card carries its station's own facts: name and style always, and for the
-  playing card the now-playing title, the format line and the listening time.
-  Information about a station belongs on that station's card, not in a bar at the
-  bottom of the window that the reader has to match up.
+- A card is a cover, not a panel: a two-colour wash, one geometric motif at an
+  edge, and the station's name centred on it. The middle of the card belongs to
+  the name; the art stays at the edges and in the corners.
+- The cover belongs to the station, not to its state. The 27 stations the app has
+  been tested with have a hand-picked cover each, and a station outside that set
+  gets one derived from its address, so a card is never a grey box. Covers are
+  drawn in code from a table in `src/scene.rs`, not loaded as images.
+- The playing card is marked by its own ink: a 2-point ring round the card and a
+  `▶` in the top-right corner. A paused station shows `❚❚` there.
+- A card carries one short line only when something is happening to it: `paused`,
+  the reconnect message, or the failure sentence. The style, the now-playing
+  title, the format line and the listening time are not written on a card.
+- The name is 13 points, weight 600, at most two lines, in the cover's ink. The
+  ink is part of the cover, chosen so the name clears 4.5:1 against every colour
+  the cover can put behind it.
 - Cards fill the window's width evenly, so the last line has the same card widths
   as the first. The board is a five-column grid: a cell is a fifth of the line
   whatever fills it, and a short last line leaves its cells empty rather than
@@ -60,13 +66,16 @@ card.
 
 ## Rules
 
-1. One accent per screen: the playing card's border and mark, and the level on
-   the rail. Nothing else takes it.
-2. Colour never carries a state on its own. A row that is playing has a mark; a
-   row that is selected has a surface; a button that is pressed changes its fill.
+1. A cover's colours belong to its station, not to a state. The interface accent
+   is the one colour that means "interactive": the level on the rail. The playing
+   card is marked with its own ink, which reads on any cover.
+2. Colour never carries a state on its own. A playing card has a ring and a mark;
+   a paused card has a pause mark; a failed card has a sentence.
 3. States are instant on cards, so nothing trails the pointer.
-4. A new surface, ink or state comes from `chrome()` and is written into this
-   file. Two controls disagreeing is a bug in this file, not in a widget.
+4. A new surface or state colour comes from `chrome()` and is written into this
+   file. Cover colours come from the cover table and are checked against the
+   contrast floor, not against this list. Two controls disagreeing is a bug in
+   this file, not in a widget.
 
 ## Sources
 

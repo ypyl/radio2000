@@ -20,18 +20,9 @@ pub enum Event {
     /// The station answered; these are the facts it announced.
     Started {
         id: u64,
-        name: Option<String>,
-        codec: Option<String>,
-        bitrate: Option<String>,
         /// The style the station announced, if it announced one.
         genre: Option<String>,
-        /// Samples per second the decoder reports.
-        sample_rate: u32,
-        /// Channel count the decoder reports.
-        channels: u16,
     },
-    /// A whole second of audio has been played since the listen started.
-    Tick { id: u64, seconds: u64 },
     /// The stream dropped and a retry is waiting.
     Reconnecting {
         id: u64,
@@ -116,25 +107,14 @@ impl Player {
                     Err(err) => return retry::Attempt::Refused(err.to_string()),
                 };
 
-                let started = (
-                    station.name.clone(),
-                    codec_label(station.content_type.as_deref()),
-                    station.bitrate.clone(),
-                    station.genre.clone(),
-                );
+                let started = station.genre.clone();
                 let started_events = Arc::clone(&events);
-                let mut on_progress = move |progress: engine::Progress| match progress {
-                    engine::Progress::Format(format) => started_events(Event::Started {
-                        id,
-                        name: started.0.clone(),
-                        codec: started.1.clone(),
-                        bitrate: started.2.clone(),
-                        genre: started.3.clone(),
-                        sample_rate: format.sample_rate,
-                        channels: format.channels,
-                    }),
-                    engine::Progress::Second(seconds) => {
-                        started_events(Event::Tick { id, seconds })
+                let mut on_progress = move |progress: engine::Progress| {
+                    if let engine::Progress::Format(_) = progress {
+                        started_events(Event::Started {
+                            id,
+                            genre: started.clone(),
+                        });
                     }
                 };
 
@@ -224,21 +204,6 @@ fn attempt(report: crate::Result<engine::Report>) -> retry::Attempt {
     }
 }
 
-/// Turns `content-type` into the label a listener recognises.
-pub fn codec_label(content_type: Option<&str>) -> Option<String> {
-    let value = content_type?.to_ascii_lowercase();
-    let label = if value.contains("mpeg") {
-        "MP3"
-    } else if value.contains("aac") {
-        "AAC"
-    } else if value.contains("ogg") {
-        "Ogg"
-    } else {
-        return None;
-    };
-    Some(label.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -266,16 +231,5 @@ mod tests {
         assert_eq!(player.volume(), 40);
         player.set_volume(101);
         assert_eq!(player.volume(), sink::FULL);
-    }
-
-    #[test]
-    fn the_codec_label_follows_the_content_type() {
-        assert_eq!(codec_label(Some("audio/mpeg")), Some("MP3".to_string()));
-        assert_eq!(codec_label(Some("audio/aacp")), Some("AAC".to_string()));
-        assert_eq!(
-            codec_label(Some("application/ogg")),
-            Some("Ogg".to_string())
-        );
-        assert_eq!(codec_label(None), None);
     }
 }

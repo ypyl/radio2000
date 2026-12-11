@@ -13,8 +13,6 @@ pub struct StationList {
     selected: Option<usize>,
     playing: Option<usize>,
     now_playing: Option<String>,
-    codec: Option<String>,
-    bitrate: Option<String>,
     styles: BTreeMap<String, String>,
 }
 
@@ -26,8 +24,6 @@ impl StationList {
             selected: None,
             playing: None,
             now_playing: None,
-            codec: None,
-            bitrate: None,
             styles: BTreeMap::new(),
         }
     }
@@ -93,25 +89,7 @@ impl StationList {
     pub fn play(&mut self, index: usize, title: Option<String>) {
         self.playing = Some(index);
         self.now_playing = title;
-        self.codec = None;
-        self.bitrate = None;
         self.selected = Some(index);
-    }
-
-    /// Records what the playing station announced about its audio.
-    pub fn set_format(&mut self, codec: Option<String>, bitrate: Option<String>) {
-        self.codec = codec;
-        self.bitrate = bitrate;
-    }
-
-    /// The playing station's codec, if it announced one.
-    pub fn codec(&self) -> Option<&str> {
-        self.codec.as_deref()
-    }
-
-    /// The playing station's bitrate, if it announced one.
-    pub fn bitrate(&self) -> Option<&str> {
-        self.bitrate.as_deref()
     }
 
     /// The entry index shown at a row. The playlist's order is the board's.
@@ -185,8 +163,6 @@ impl StationList {
     pub fn stop(&mut self) {
         self.playing = None;
         self.now_playing = None;
-        self.codec = None;
-        self.bitrate = None;
     }
 }
 
