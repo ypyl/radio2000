@@ -132,8 +132,10 @@ where
     let mut frames = 0u64;
     let mut reported = 0u64;
     let mut buffer: Vec<f32> = Vec::new();
+    let mut stopped = false;
     loop {
         if stop.load(Ordering::Relaxed) {
+            stopped = true;
             break;
         }
         if let Some(max) = max_seconds
@@ -174,6 +176,13 @@ where
         }
     }
 
+    // The listener moved on, so what the sink still holds is the station they
+    // left: drop it instead of playing it under the next station. The other
+    // exits keep their drain, because there the buffered audio is the rest of
+    // the listen.
+    if stopped {
+        sink.flush();
+    }
     sink.finish()?;
     Ok(Report {
         frames,
