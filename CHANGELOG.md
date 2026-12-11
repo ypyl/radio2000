@@ -5,6 +5,12 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **A card calls its station by its real name.** Three of the playlist's titles
+  were a directory id or another station's name: `atr1e8aswa5tv (radiojar)` is
+  Size Radio, `BAGeL Radio`'s stream is Black Rock FM, and `101.ru personal
+  station` is Free Rock. The cards say so now. Your playlist file is left as it
+  is.
+
 - **Every station card is its own cover.** The board of identical white cards is
   now a board of small abstract covers: a colour wash and a quiet geometric shape
   picked for what each of the 27 stations plays, with the station's name alone in

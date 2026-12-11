@@ -37,6 +37,27 @@ fn a_playlists_stations_are_listed_in_its_order() {
     );
 }
 
+/// Scenario: a station the playlist misnames shows its real name.
+#[test]
+fn a_station_the_playlist_misnames_shows_its_real_name() {
+    let entries = playlist::parse(
+        "#EXTM3U\n#EXTINF:-1,atr1e8aswa5tv (radiojar)\nhttp://n0d.radiojar.com/atr1e8aswa5tv\n#EXTINF:-1,BAGeL Radio\nhttps://ice6.somafm.com/brfm-128-mp3\n#EXTINF:-1,101.ru personal station\nhttps://pub0102.101.ru:8443/stream/personal/aacp/64/261635\n",
+    );
+    assert_eq!(
+        entries.iter().map(|entry| entry.name()).collect::<Vec<_>>(),
+        vec!["Size Radio", "Black Rock FM", "Free Rock"]
+    );
+}
+
+/// Scenario: a station the app does not know keeps the playlist's title.
+#[test]
+fn a_station_the_app_does_not_know_keeps_the_playlists_title() {
+    let entries =
+        playlist::parse("#EXTM3U\n#EXTINF:-1,My Own Station\nhttps://example.test/live\n");
+    assert_eq!(entries[0].name(), "My Own Station");
+    assert_eq!(entries[0].title, "My Own Station");
+}
+
 /// Scenario: a broken line is skipped, not fatal.
 #[test]
 fn a_broken_line_is_skipped_not_fatal() {
