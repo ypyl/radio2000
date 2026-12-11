@@ -87,7 +87,8 @@ closed highlighted, and SHALL NOT start it by itself.
 The window SHALL show each station of the playlist as a card, SHALL lay the cards
 out in the playlist's order, and SHALL show on each card the station's own name
 over a background that belongs to that station. The card of the station that is
-playing SHALL be marked as playing.
+playing SHALL be the one card that stands out: it alone SHALL keep its full
+strength and carry a ring, and every other card SHALL recede.
 
 #### Scenario: a playlist's stations are cards in its order
 - **WHEN** the app opens a playlist of seven stations
@@ -112,6 +113,21 @@ playing SHALL be marked as playing.
 #### Scenario: a station the app does not know keeps the playlist's title
 - **WHEN** the playlist holds a station the app knows nothing about
 - **THEN** its card shows the title the playlist gave it
+
+#### Scenario: the playing card stands out from the board
+- **WHEN** a station is playing
+- **THEN** its card is drawn at full strength with a ring
+- **AND** every other card is drawn held back
+
+#### Scenario: a board with nothing playing is even
+- **WHEN** no station is playing
+- **THEN** every card is drawn at full strength
+- **AND** no card carries a ring
+
+#### Scenario: a paused station is still the marked card
+- **WHEN** the listener pauses the station that is playing
+- **THEN** its card is still the one that stands out
+- **AND** its card says it is paused
 
 ### Requirement: A card's name stays readable
 
