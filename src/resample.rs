@@ -185,4 +185,23 @@ mod tests {
         converter.convert(&vec![0.0f32; 1024], &mut out);
         assert!(out.iter().all(|sample| *sample == 0.0));
     }
+
+    /// A device that runs slower than the station is the shape that emits fewer
+    /// frames than it reads, and it keeps a second a second too.
+    #[test]
+    fn a_second_stays_a_second_when_the_rate_falls() {
+        let mut converter = Converter::new(Format::new(48_000, 2), Format::new(44_100, 2));
+        let mut out = Vec::new();
+        converter.convert(&vec![0.25f32; 48_000 * 2], &mut out);
+
+        let frames = out.len() / 2;
+        assert!(
+            (44_075..=44_125).contains(&frames),
+            "one second became {frames} frames"
+        );
+        assert!(
+            out.iter().all(|sample| (*sample - 0.25).abs() < 1e-6),
+            "a constant did not stay constant"
+        );
+    }
 }
