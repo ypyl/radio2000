@@ -291,6 +291,10 @@ impl Sink for WavSink {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
         writer.write_all(&bytes)?;
+        // shortcut: the header's sizes are 32-bit, so a recording past 4 GiB
+        // (about 6.7 hours of 44.1 kHz stereo) keeps 4 GiB in its header and
+        // plays short. Upgrade to an RF64 header when a recording that long is a
+        // real use.
         self.data_bytes = self.data_bytes.saturating_add(bytes.len() as u32);
         Ok(())
     }
