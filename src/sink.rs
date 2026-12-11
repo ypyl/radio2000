@@ -20,8 +20,13 @@ use crate::resample::{Converter, Format};
 pub const FULL: u32 = 100;
 
 /// One sample at a volume percentage. Zero is silence and full is unchanged.
+///
+/// The setting is a position on a tapered scale, not a fraction of full
+/// amplitude: the sound follows the square of its fraction, which puts the quiet
+/// end where a listener can actually use it.
 pub fn scale(sample: f32, volume: u32) -> f32 {
-    sample * (volume.min(FULL) as f32 / FULL as f32)
+    let position = volume.min(FULL) as f32 / FULL as f32;
+    sample * position * position
 }
 
 /// A destination for interleaved `f32` samples.
@@ -327,11 +332,20 @@ mod tests {
     #[test]
     fn the_volume_scales_every_sample() {
         assert_eq!(scale(0.5, FULL), 0.5);
-        assert_eq!(scale(0.5, 50), 0.25);
-        assert_eq!(scale(-0.5, 50), -0.25);
+        // Half the rail is a quarter of the amplitude.
+        assert_eq!(scale(0.5, 50), 0.125);
+        assert_eq!(scale(-0.5, 50), -0.125);
         assert_eq!(scale(0.5, 0), 0.0);
         // A percentage past full is full, not a boost.
         assert_eq!(scale(0.5, 500), 0.5);
+    }
+
+    /// Scenario: the low settings are quiet.
+    #[test]
+    fn the_low_settings_are_quiet() {
+        assert!((scale(1.0, 10) - 0.01).abs() < 1e-6);
+        assert!((scale(1.0, 3) - 0.0009).abs() < 1e-7);
+        assert!(scale(1.0, 50) < 0.3, "half the rail is not a taper");
     }
 
     #[test]
