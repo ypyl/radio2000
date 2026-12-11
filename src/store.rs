@@ -6,7 +6,7 @@
 
 use std::collections::BTreeMap;
 use std::fs::{self, File};
-use std::io::{self, Read, Write};
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use crate::sink;
@@ -19,6 +19,25 @@ const LIMIT: u64 = 64 * 1024;
 pub fn profile_dir() -> Option<PathBuf> {
     let appdata = std::env::var_os("APPDATA")?;
     Some(PathBuf::from(appdata).join("radio2000"))
+}
+
+/// Writes a file the app keeps, whole or not at all.
+///
+/// The text goes to a file beside the target and is renamed over it, so a reader
+/// sees the old file or the new one and never half of either. A write that
+/// cannot finish leaves the old file and removes what it wrote.
+pub fn write_atomically(path: &Path, text: &str) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(".tmp");
+    let temp = path.with_file_name(name);
+    let written = fs::write(&temp, text).and_then(|()| fs::rename(&temp, path));
+    if written.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    written
 }
 
 /// What the last session left behind.
@@ -112,9 +131,6 @@ impl Store {
     }
 
     fn save(&self) -> io::Result<()> {
-        if let Some(parent) = self.path.parent() {
-            fs::create_dir_all(parent)?;
-        }
         let mut text = String::new();
         if let Some(station) = &self.state.station {
             text.push_str("station=");
@@ -134,20 +150,7 @@ impl Store {
             text.push('\n');
         }
 
-        // Written beside the target and renamed over it, so a reader sees the
-        // old file or the new one and never half of either.
-        let temp = self.temp_path();
-        {
-            let mut file = File::create(&temp)?;
-            file.write_all(text.as_bytes())?;
-        }
-        fs::rename(&temp, &self.path)
-    }
-
-    fn temp_path(&self) -> PathBuf {
-        let mut name = self.path.file_name().unwrap_or_default().to_os_string();
-        name.push(".tmp");
-        self.path.with_file_name(name)
+        write_atomically(&self.path, &text)
     }
 }
 
