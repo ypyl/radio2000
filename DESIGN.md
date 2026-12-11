@@ -45,13 +45,18 @@ plays and `Play` while it is paused.
   Information about a station belongs on that station's card, not in a bar at the
   bottom of the window that the reader has to match up.
 - Cards fill the window's width evenly, so the last line has the same card widths
-  as the first.
+  as the first. The board is a five-column grid: a cell is a fifth of the line
+  whatever fills it, and a short last line leaves its cells empty rather than
+  handing their width to the cards that are there.
 
 ## The volume
 
-A vertical rail on the left of the window, with its level under it. The track is
-neutral, the part that is set is the accent, and the whole rail is the target:
-click it or drag it. It is the only control in the window that is not a card.
+A vertical rail down the right edge of the window, as tall as the window's inner
+height, with its level under it. The board is what the window is for and it takes
+the room; the rail is one control beside it, where the eye is not reading. The
+track is neutral, the part that is set is the accent, and the whole rail is the
+target: click it or drag it. It is the only control in the window that is not a
+card.
 
 ## Rules
 

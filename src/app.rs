@@ -1,7 +1,7 @@
 //! The window: a board of station cards, with the volume rail beside it.
 
 use rune::tok::{self, type_};
-use rune::{App, AppHandle, AppSpec, Color, Cx, El, Tx, col, el, row, text};
+use rune::{App, AppHandle, AppSpec, Color, Cx, El, GridTrack, Tx, col, el, row, text};
 
 use crate::engine::StreamFormat;
 use crate::list::{StationList, row_id};
@@ -354,7 +354,7 @@ fn card(s: &AppState, at: usize, c: &Chrome) -> El {
     }
 
     el().key(row_id(entry))
-        .grow(1.0)
+        .w_full()
         .min_w(0.0)
         .h(CARD)
         .padding(10.0)
@@ -368,40 +368,38 @@ fn card(s: &AppState, at: usize, c: &Chrome) -> El {
 }
 
 /// The stations, as cards, in the playlist's order, five to a line.
+///
+/// A grid, not five grown rows: a cell is a fifth of the line whatever fills it,
+/// so the last line's cards are the width of every other line's.
 fn board(s: &AppState, c: &Chrome) -> El {
-    let mut board = col().w_full().min_h(0.0).gap(8.0);
-    let count = s.list.len();
-    let mut start = 0;
-    while start < count {
-        let end = (start + COLUMNS).min(count);
-        let mut line = row().w_full().min_h(0.0).gap(8.0);
-        for row in start..end {
-            line = line.child(card(s, row, c));
-        }
-        // Keep the last line's cards as wide as every other line's.
-        for _ in end..start + COLUMNS {
-            line = line.child(el().grow(1.0).min_w(0.0));
-        }
-        board = board.child(line);
-        start = end;
+    let mut board = col()
+        .w_full()
+        .min_h(0.0)
+        .gap(8.0)
+        .grid_columns(&[GridTrack::new(0.0, 1.0); COLUMNS]);
+    for row in 0..s.list.len() {
+        board = board.child(card(s, row, c));
     }
     board
 }
 
-/// The volume, as a vertical rail on the left of the window.
+/// The volume, as a vertical rail down the right edge of the window.
 fn volume_rail(volume: u32, c: &Chrome) -> El {
     const WIDTH: f32 = 10.0;
-    const HEIGHT: f32 = 220.0;
-    let level = f64::from(volume) / 100.0;
-    el().w(52.0).h_full().center().child(
+    const COLUMN: f32 = 34.0;
+    let level = volume as f32 / 100.0;
+    el().w(COLUMN).h_full().min_h(0.0).center().child(
         col()
+            .h_full()
+            .min_h(0.0)
             .gap(8.0)
             .center()
             .child(
                 col()
                     .key("volume")
                     .w(WIDTH)
-                    .h(HEIGHT)
+                    .grow(1.0)
+                    .min_h(0.0)
                     .radius(WIDTH / 2.0)
                     .fill(c.t.control_track)
                     .role("slider")
@@ -418,7 +416,7 @@ fn volume_rail(volume: u32, c: &Chrome) -> El {
                     .justify_end()
                     .child(
                         el().w(WIDTH)
-                            .h((HEIGHT as f64 * level) as f32)
+                            .h_frac(level)
                             .radius(WIDTH / 2.0)
                             .fill(c.accent),
                     ),
@@ -441,8 +439,8 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .gap(14.0)
         .padding(14.0)
         .fill(c.t.bg)
-        .child(volume_rail(s.volume, &c))
         .child(board(s, &c).grow(1.0).min_h(0.0))
+        .child(volume_rail(s.volume, &c))
 }
 
 /// The window icon: a broadcast dot and two arcs, drawn by `assets/icon/make_icon.py`.
@@ -800,5 +798,71 @@ mod tests {
                 .any(|(_, node)| node.label() == Some("Volume")),
             "the volume rail is not in the frame"
         );
+    }
+
+    /// The window the frame tests lay out: the app's own opening size.
+    const WINDOW: (f32, f32) = (1000.0, 620.0);
+
+    fn framed(count: usize) -> rune::Runtime<AppState> {
+        let mut rt = rune::Runtime::new(
+            AppState::for_test(entries(count)),
+            view,
+            WINDOW,
+            rune::Env {
+                system_dark: false,
+                scale: 1.0,
+            },
+        );
+        rt.frame(0.0);
+        rt
+    }
+
+    /// The board is a grid, so a cell is a fifth of the line whatever fills it and
+    /// the last line's two cards are the width of the first line's five.
+    #[test]
+    fn every_card_on_the_board_is_the_same_width() {
+        // Seven stations: a full line, a full line, and two cards on the last.
+        let rt = framed(7);
+        let widths: Vec<(usize, f32)> = (0..7)
+            .map(|row| {
+                let (rect, _) = rt
+                    .presented(&row_id(row))
+                    .unwrap_or_else(|| panic!("card {row} is not in the frame"));
+                (row, rect[2])
+            })
+            .collect();
+        let first = widths[0].1;
+        for (row, width) in &widths {
+            assert!(
+                (width - first).abs() <= 1.0,
+                "card {row} is {width} points wide, card 0 is {first}"
+            );
+        }
+    }
+
+    /// The rail is the last thing in the window's row and as tall as the window's
+    /// inner height, less the level under it.
+    #[test]
+    fn the_volume_rail_is_the_right_edge_of_the_window() {
+        let rt = framed(7);
+        let (rect, _) = rt
+            .presented("volume")
+            .expect("the rail is not in the frame");
+        let [x, y, w, h] = rect;
+        let (window_w, window_h) = WINDOW;
+        assert!(
+            x > window_w - 60.0,
+            "the rail is not on the right edge: x = {x}, the window is {window_w} wide"
+        );
+        assert!(
+            (y - 14.0).abs() <= 1.0,
+            "the rail does not start at the top of the window: y = {y}"
+        );
+        assert!(
+            h > 0.9 * (window_h - 28.0) - 20.0,
+            "the rail is {} points tall, not the height of the window ({window_h})",
+            h
+        );
+        assert!(w > 0.0, "the rail has no width");
     }
 }
