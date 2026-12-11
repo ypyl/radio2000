@@ -239,11 +239,6 @@ impl AppState {
         String::new()
     }
 
-    /// Moves the selection without starting anything, for the headless test.
-    pub fn select_for_test(&mut self, row: usize) -> Option<usize> {
-        self.list.select_row(row)
-    }
-
     /// What the window calls itself: the station that is playing and, when the
     /// stream has announced one, the track it is playing. While nothing plays it
     /// is the app's own name.
