@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The volume rail runs down the right edge, and every card is the same width.**
+  The rail is as tall as the window instead of a short stub on the left, so the
+  whole edge is the target, and the board keeps the room. The last line of the
+  board no longer draws its cards wider than the lines above it.
+
 - **The window is a board of station cards.** Each station is a card with its
   name and style; press it to play, press it again to pause. The playing card
   carries the now-playing title, the codec, bitrate and listening time, so there
