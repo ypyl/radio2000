@@ -1,7 +1,9 @@
 //! The window: a board of station cards, with the volume rail beside it.
 
 use rune::tok::{self, type_};
-use rune::{Align, App, AppHandle, AppSpec, Color, Cx, El, GridTrack, Tx, col, el, row, text};
+use rune::{
+    Align, App, AppHandle, AppSpec, Color, Cx, El, GridTrack, Phase, Tx, col, el, row, text,
+};
 
 use crate::list::{StationList, row_id};
 use crate::player::{Event, Player};
@@ -189,9 +191,17 @@ impl AppState {
     }
 
     /// Sets the output volume, as a percentage.
+    ///
+    /// The value is kept in the window and handed to the audio worker. It is not
+    /// written here: a drag calls this on every pointer move, and the file is
+    /// written once, by [`AppState::commit_volume`], when the gesture ends.
     pub fn set_volume(&mut self, percent: u32) {
         self.volume = percent.min(sink::FULL);
         self.player.set_volume(self.volume);
+    }
+
+    /// Writes the volume the window is at, for the next session.
+    pub fn commit_volume(&mut self) {
         if let Some(store) = &mut self.store {
             store.remember_volume(self.volume);
         }
@@ -395,6 +405,13 @@ fn volume_rail(volume: u32, c: &Chrome) -> El {
                     .label("Volume")
                     .range_value(f64::from(volume), 0.0, 100.0)
                     .on_drag(move |s: &mut AppState, drag, _tx| {
+                        // The gesture ends here: keep what the last move set and
+                        // write it once. Reading the release point again would
+                        // also move the volume when the gesture was cancelled.
+                        if drag.phase == Phase::Up {
+                            s.commit_volume();
+                            return;
+                        }
                         if drag.h <= 0.0 {
                             return;
                         }
@@ -697,14 +714,54 @@ mod tests {
         assert_eq!(state.volume(), 0);
     }
 
+    /// The rail writes once, when the gesture ends, not on every pointer move.
     #[test]
-    fn moving_the_volume_writes_it() {
-        let store = store("app-remember-volume.conf");
-        let mut state = AppState::restored(entries(3), None, store);
-        state.set_volume(30);
+    fn the_volume_is_written_when_the_drag_ends() {
+        let path = ".tmp/app-volume-drag.conf";
+        let _ = std::fs::remove_file(path);
+        let state = AppState::restored(entries(3), None, Store::at(path));
+        let mut rt = rune::Runtime::new(
+            state,
+            view,
+            WINDOW,
+            rune::Env {
+                system_dark: false,
+                scale: 1.0,
+            },
+        );
+        rt.frame(0.0);
+        let [x, y, w, h] = rt
+            .presented("volume")
+            .expect("the rail is not in the frame")
+            .0;
+        let (mid, top, bottom) = (x + w / 2.0, y, y + h - 1.0);
 
-        let mut read_back = Store::at(".tmp/app-remember-volume.conf");
-        assert_eq!(read_back.load().volume, 30);
+        // A press at the bottom: silent, and nothing written yet.
+        rt.pointer_down(mid, bottom);
+        rt.frame(0.0);
+        assert!(
+            !std::path::Path::new(path).exists(),
+            "the press wrote the file"
+        );
+
+        // A move to the middle: half, and still nothing written.
+        rt.pointer_move(mid, top + h / 2.0);
+        rt.frame(0.0);
+        assert!(
+            !std::path::Path::new(path).exists(),
+            "a pointer move wrote the file"
+        );
+
+        // The release is the one write.
+        rt.pointer_up(mid, top + h / 2.0);
+        rt.frame(0.0);
+        let mut read_back = Store::at(path);
+        let volume = read_back.load().volume;
+        assert!(
+            (49..=51).contains(&volume),
+            "the release wrote {volume}, not about half the rail"
+        );
+        let _ = std::fs::remove_file(path);
     }
 
     /// Scenario: the title names the station and the track
