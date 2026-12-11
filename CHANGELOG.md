@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The window's title says what is playing.** While a station plays, the title
+  bar, the taskbar and Alt-Tab carry the station's own name and the track it
+  announced (`Groove Salad · Bonobo - Kerala`); a station with no track is named
+  alone, and an idle window keeps `radio2000`.
+
 - **The playing card stands out.** The small `▶` in the card's corner was easy to
   miss, so it is gone. Now the whole board is drawn a little quieter and the
   playing station is the one card at full strength, framed by a thicker ring. A

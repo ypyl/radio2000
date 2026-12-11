@@ -20,6 +20,10 @@ const RADIUS: f32 = 8.0;
 /// How strongly every card that is not the playing one is drawn, so the one
 /// that is stands out without the board losing its colours.
 const RECEDED: f32 = 0.70;
+/// The app's own name, which the window wears while nothing plays.
+const APP_NAME: &str = "radio2000";
+/// The most of a station's or track's text a window title carries.
+const TITLE_LIMIT: usize = 120;
 
 /// Everything the window reads and changes.
 pub struct AppState {
@@ -102,7 +106,13 @@ impl AppState {
         };
         self.play_id = self.player.play(address, move |event| {
             let handle = handle.clone();
-            handle.update_if(move |s: &mut AppState, _tx| s.apply(event));
+            handle.update_if(move |s: &mut AppState, tx| {
+                let changed = s.apply(event);
+                if changed {
+                    s.sync_title(tx);
+                }
+                changed
+            });
         });
     }
 
@@ -224,6 +234,31 @@ impl AppState {
         self.list.select_row(row)
     }
 
+    /// What the window calls itself: the station that is playing and, when the
+    /// stream has announced one, the track it is playing. While nothing plays it
+    /// is the app's own name.
+    ///
+    /// A track title is untrusted text from the network and this lands in an OS
+    /// window title, so it is cleaned the way the status line cleans it.
+    pub fn window_title(&self) -> String {
+        let Some(row) = self.list.playing() else {
+            return APP_NAME.to_string();
+        };
+        let Some(station) = self.list.at(row) else {
+            return APP_NAME.to_string();
+        };
+        let title = match self.list.now_playing() {
+            Some(track) if !track.is_empty() => format!("{} · {track}", station.name()),
+            _ => station.name().to_string(),
+        };
+        status::one_line(&title, TITLE_LIMIT)
+    }
+
+    /// Hands the title to the window after a change that can move it.
+    fn sync_title(&self, tx: &mut Tx) {
+        tx.set_title(self.window_title());
+    }
+
     /// The list, read-only.
     pub fn list(&self) -> &StationList {
         &self.list
@@ -314,7 +349,10 @@ fn card(s: &AppState, at: usize, c: &Chrome) -> El {
         })
         .hover(c.t.hover)
         .press(c.t.press)
-        .on_press(move |s: &mut AppState, _tx: &mut Tx| s.press_row(at))
+        .on_press(move |s: &mut AppState, tx: &mut Tx| {
+            s.press_row(at);
+            s.sync_title(tx);
+        })
         .child(body)
 }
 
@@ -667,6 +705,97 @@ mod tests {
 
         let mut read_back = Store::at(".tmp/app-remember-volume.conf");
         assert_eq!(read_back.load().volume, 30);
+    }
+
+    /// Scenario: the title names the station and the track
+    #[test]
+    fn the_title_names_the_station_and_the_track() {
+        let mut state = window();
+        assert_eq!(
+            state.window_title(),
+            "Station 0",
+            "the station is not named"
+        );
+
+        assert!(state.apply(Event::Title {
+            id: 0,
+            title: "Bonobo - Kerala".into()
+        }));
+        assert_eq!(state.window_title(), "Station 0 · Bonobo - Kerala");
+    }
+
+    /// Scenario: a new track replaces the title
+    #[test]
+    fn a_new_track_replaces_the_title() {
+        let mut state = window();
+        state.apply(Event::Title {
+            id: 0,
+            title: "First Track".into(),
+        });
+        state.apply(Event::Title {
+            id: 0,
+            title: "Second Track".into(),
+        });
+
+        assert_eq!(state.window_title(), "Station 0 · Second Track");
+    }
+
+    #[test]
+    fn an_empty_announcement_keeps_the_last_track_in_the_title() {
+        let mut state = window();
+        state.apply(Event::Title {
+            id: 0,
+            title: "First Track".into(),
+        });
+        state.apply(Event::Title {
+            id: 0,
+            title: "\u{7}\u{1b}".into(),
+        });
+
+        assert_eq!(state.window_title(), "Station 0 · First Track");
+    }
+
+    /// Scenario: a station that announces no track is still named
+    #[test]
+    fn a_station_that_announces_no_track_is_still_named() {
+        let state = window();
+        assert_eq!(state.window_title(), "Station 0");
+    }
+
+    /// Scenario: a window with nothing playing names the app
+    #[test]
+    fn a_window_with_nothing_playing_names_the_app() {
+        let state = AppState::for_test(entries(3));
+        assert_eq!(state.list().playing(), None);
+        assert_eq!(state.window_title(), "radio2000");
+    }
+
+    #[test]
+    fn a_control_character_never_reaches_the_window_title() {
+        let mut state = window();
+        state.apply(Event::Title {
+            id: 0,
+            title: "\u{7}Bad\u{7}\u{1b}Track".into(),
+        });
+
+        let title = state.window_title();
+        assert!(
+            !title.chars().any(char::is_control),
+            "a control character reached the title: {title:?}"
+        );
+        assert!(title.ends_with("Bad Track"), "{title:?}");
+    }
+
+    #[test]
+    fn the_window_title_uses_the_stations_real_name() {
+        let entries = vec![Entry {
+            title: "atr1e8aswa5tv (radiojar)".into(),
+            address: "http://n0d.radiojar.com/atr1e8aswa5tv".into(),
+        }];
+        let mut state = AppState::for_test(entries);
+        state.play(0);
+
+        assert_eq!(state.window_title(), "Size Radio");
     }
 
     #[test]

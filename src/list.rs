@@ -140,12 +140,16 @@ impl StationList {
     }
 
     /// Takes a title update from the station.
+    ///
+    /// A station's title is untrusted text, so the one-line cleaner runs before it
+    /// is kept: an update that carries no visible text is not a new title, and the
+    /// last one stays.
     pub fn set_title(&mut self, title: &str) -> bool {
-        let title = title.trim();
+        let title = crate::status::one_line(title, crate::status::TITLE_LIMIT);
         if title.is_empty() {
             return false;
         }
-        self.now_playing = Some(title.to_string());
+        self.now_playing = Some(title);
         true
     }
 
