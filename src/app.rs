@@ -17,6 +17,17 @@ use crate::store::Store;
 const COLUMNS: usize = 5;
 /// The height of one card, in points.
 const CARD: f32 = 92.0;
+/// The gap between two cards on the board, in points.
+const GAP: f32 = 8.0;
+/// The margin around the window's content, and between the board and the rail,
+/// in points.
+const PAD: f32 = 14.0;
+/// The width the window opens at, in points.
+const WINDOW_WIDTH: f32 = 1000.0;
+/// The narrowest the window may be made, in points.
+const NARROWEST: f32 = 420.0;
+/// The height the window opens at, in points. A longer list raises it.
+const WINDOW_HEIGHT: f32 = 620.0;
 /// A card's corner radius, and the radius its cover is clipped to.
 const RADIUS: f32 = 8.0;
 /// How strongly every card that is not the playing one is drawn, so the one
@@ -369,7 +380,7 @@ fn board(s: &AppState, c: &Chrome) -> El {
     let mut board = col()
         .w_full()
         .min_h(0.0)
-        .gap(8.0)
+        .gap(GAP)
         .grid_columns(&[GridTrack::new(0.0, 1.0); COLUMNS]);
     for row in 0..s.list.len() {
         board = board.child(card(s, row, c));
@@ -437,8 +448,8 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .w_full()
         .h_full()
         .min_h(0.0)
-        .gap(14.0)
-        .padding(14.0)
+        .gap(PAD)
+        .padding(PAD)
         .fill(c.t.bg)
         .child(board(s, &c).grow(1.0).min_h(0.0))
         .child(volume_rail(s.volume, &c))
@@ -447,6 +458,28 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
 /// The window icon: a broadcast dot and two arcs, drawn by `assets/icon/make_icon.py`.
 pub const ICON: &[u8] = include_bytes!("../assets/icon/radio2000-256.png");
 
+/// The smallest window that shows the whole board, in points.
+///
+/// The board does not scroll, so a window shorter than this leaves its last rows
+/// outside the frame, where nothing can reach them.
+fn minimum_size(stations: usize) -> (f32, f32) {
+    let rows = stations.div_ceil(COLUMNS).max(1) as f32;
+    (NARROWEST, rows * CARD + (rows - 1.0) * GAP + 2.0 * PAD)
+}
+
+/// The size the window opens at: the app's own, taller when the list is longer.
+fn opening_size(stations: usize) -> (f32, f32) {
+    (WINDOW_WIDTH, WINDOW_HEIGHT.max(minimum_size(stations).1))
+}
+
+/// The window the app runs: its opening size and the floor it may not go below.
+fn window_spec(stations: usize) -> AppSpec<AppState> {
+    AppSpec {
+        min_size: Some(minimum_size(stations)),
+        ..AppSpec::new("radio2000", opening_size(stations), || unreachable!(), view)
+    }
+}
+
 /// Opens the window and runs it until it is closed.
 pub fn open(entries: Vec<Entry>) {
     // Before the window exists: each window takes the icon that is current when
@@ -454,7 +487,7 @@ pub fn open(entries: Vec<Entry>) {
     if let Err(err) = rune::set_app_icon(ICON.to_vec()) {
         eprintln!("radio2000: {err}");
     }
-    let spec = AppSpec::new("radio2000", (1000.0, 620.0), || unreachable!(), view);
+    let spec = window_spec(entries.len());
     // Painted on the CPU, never on the GPU: ADR 0006. The device alone costs
     // about 50 MB of private bytes for a window that uses no GPU feature.
     let app = App::new(spec).cpu_first(rune::CpuFirst::Only);
@@ -878,6 +911,47 @@ mod tests {
                 .any(|(_, node)| node.label() == Some("Volume")),
             "the volume rail is not in the frame"
         );
+    }
+
+    /// Scenario: a short window still reaches every station
+    #[test]
+    fn a_short_window_still_reaches_every_station() {
+        // The app's list is six rows of five, and the last card ends at the
+        // bottom margin.
+        assert_eq!(minimum_size(27), (420.0, 620.0));
+        assert_eq!(opening_size(27), (1000.0, 620.0));
+        // A longer list raises the floor and the opening height, rather than
+        // leaving a row outside the window.
+        assert_eq!(minimum_size(31), (420.0, 720.0));
+        assert_eq!(opening_size(31), (1000.0, 720.0));
+
+        // The window is handed that floor, not only a number computed beside it.
+        let spec = window_spec(27);
+        assert_eq!(spec.min_size, Some((420.0, 620.0)));
+        assert_eq!(spec.size, (1000.0, 620.0));
+
+        for stations in [27, 31] {
+            let (_, floor) = minimum_size(stations);
+            let mut rt = rune::Runtime::new(
+                AppState::for_test(entries(stations)),
+                view,
+                (1000.0, floor),
+                rune::Env {
+                    system_dark: false,
+                    scale: 1.0,
+                },
+            );
+            rt.frame(0.0);
+            let [_, y, _, h] = rt
+                .presented(&row_id(stations - 1))
+                .unwrap_or_else(|| panic!("the last of {stations} cards is not in the frame"))
+                .0;
+            assert!(
+                y + h <= floor,
+                "the last of {stations} cards ends at {}, the window at {floor}",
+                y + h
+            );
+        }
     }
 
     /// The window the frame tests lay out: the app's own opening size.
