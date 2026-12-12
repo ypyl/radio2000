@@ -5,6 +5,12 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The app's file says who made it.** The executable now carries the product
+  name, the author (Yauhen Pyl), the copyright, the version of the release and the
+  app's icon in its Windows properties and in Task Manager. It is still not
+  code-signed, so Windows may warn on first run; the release publishes the zip's
+  SHA-256, and the page says how to unblock it.
+
 ## radio2000-v0.1.0
 
 - **The app opens on its own stations.** Running it with no arguments opens the
