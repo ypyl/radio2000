@@ -1,4 +1,10 @@
 //! The command line: one station, one listen.
+//!
+//! A release build is a Windows GUI program: double-clicking it opens the board
+//! and no console. A debug build keeps the console, so the command-line modes
+//! still print while the app is developed.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::process::ExitCode;
 

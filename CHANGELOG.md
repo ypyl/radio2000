@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The app opens one window, not two.** The release is now built as a Windows
+  GUI program, so double-clicking `radio2000.exe` gives the board and no console
+  window at all — not even briefly. A development build keeps its console, so the
+  command-line modes still print their lines.
+
 ## radio2000-v0.1.1
 
 - **The app's file says who made it.** The executable now carries the product
