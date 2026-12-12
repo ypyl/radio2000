@@ -5,10 +5,9 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
-- **The window keeps every station on screen.** Resizing the window smaller no
-  longer hides the last rows behind the window edge: the window stops at the size
-  where the whole board fits, and opens tall enough for the stations the app
-  carries.
+- **A station that cannot play says so at once.** A stream that opens but cannot
+  be decoded, or a sound device that will not open, is now reported immediately
+  instead of being retried for half a minute as if it had dropped.
 
 ## radio2000-v0.2.0
 
