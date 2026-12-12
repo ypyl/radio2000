@@ -3025,7 +3025,6 @@ dependencies = [
  "cpal",
  "reqwest",
  "rune",
- "serde_json",
  "symphonia 0.6.1",
  "winresource",
 ]

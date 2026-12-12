@@ -97,11 +97,7 @@ The window, on the stations the app carries:
 cargo run
 ```
 
-Or on another playlist:
-
-```
-cargo run -- --playlist tests/fixtures/radio-playlist.m3u8
-```
+The app takes no arguments: it opens the board and that is the whole program.
 
 A release build puts a single binary at `target\release\radio2000.exe`:
 
@@ -113,61 +109,30 @@ Every published release carries `radio2000-<version>-windows-x64.zip` on the
 [Releases page](https://github.com/ypyl/radio2000/releases): the binary, the
 README and the changelog, built by the release workflow from the tag.
 
-SomaFM's stations, with one command:
-
-```
-cargo run -- --import somafm
-```
-
-It reads SomaFM's channel directory, resolves every channel to a direct stream,
-and writes `%APPDATA%\radio2000\somafm.m3u8`, which opens like any other playlist:
-
-```
-cargo run -- --playlist "$APPDATA/radio2000/somafm.m3u8"
-```
-
-One station, for ten seconds, on the command line:
-
-```
-cargo run -- "https://kathy.torontocast.com:1190/stream" --seconds 10
-```
-
-Leave out `--seconds` and it plays until the stream ends. `--wav out.wav` writes
-what was decoded instead of playing it, which is how a run is checked on a machine
-with no sound device.
-
-The command line prints one line at a time: the station, its genre if it
-announced one, `MP3 | 128 kbps | 44100 Hz | stereo`, and then a line for each
-now-playing update. Those modes print in a development build (`cargo run`); a
-release build is a Windows GUI program and opens the board, so run the release to
-listen. The window shows the station and the track instead, in its title.
-
 `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`
 are the commands the gate runs.
 
 ## Where to start
 
-The playlist opens in a window; a card plays its station, pauses it, and comes
-back at live; the playing card is the highlighted one; the title follows the
-station and its track; a stream that drops or goes silent is started again; the
-window opens on the station and volume you left; and SomaFM's directory imports
-into a playlist of its own.
+The board opens in a window; a card plays its station, pauses it, and comes back at
+live; the playing card is the highlighted one; the title follows the station and
+its track; a stream that drops or goes silent is started again; the window opens on
+the station and volume you left.
 
 That is the whole app. Search over a station directory, several playlists open at
-once, favourites, a tray icon and keyboard transport were considered and are out
-of scope: radio2000 stays a playlist player with one board. The UI framework was
-chosen against the running pipeline, not before it; see
-`adr/0001-rust-desktop-player.md`.
+once, favourites, a tray icon and keyboard transport were considered and are out of
+scope: radio2000 stays a playlist player with one board. So are the command line,
+the SomaFM import and playlist files, which have left the program; the list is
+`src/stations.rs`. The UI framework was chosen against the running pipeline, not
+before it; see `adr/0001-rust-desktop-player.md`.
 
-A station's style is still learned from its `icy-genre` header or from SomaFM's
-directory and kept between sessions. No card writes it down: the cover carries the
-station's character instead.
+A station's style is still learned from its `icy-genre` header and kept between
+sessions. No card writes it down: the cover carries the station's character
+instead.
 
-The test corpus is `tests/fixtures/radio-playlist.m3u8`: 26 live stations extracted
-from the foobar2000 playlist this app replaces, in the original order. Its header
-records what each entry proved when probed, including the ones that were
-unreachable that day. The binary `.fpl` stays outside the repository, and the app
-does not read it.
+The list was built from the foobar2000 playlist this app replaced, station by
+station, and the addresses were checked against the streams. The binary `.fpl`
+stays outside the repository.
 
 ## Why this shape
 
@@ -180,7 +145,7 @@ has nothing to seek. The redesign starts from what a stream does know.
 | `Title / track artist` | the station's own name, centred on its card |
 | `Artist/album` (style) | the cover's colour and motif, one per station |
 | `Now playing` | the window title, with the station's name |
-| `Codec`, `Bitrate`, sample rate | the command line's status line |
+| `Codec`, `Bitrate`, sample rate | not shown: the card carries only the station's name |
 | `#`, sortable columns | the playlist's order, five cards to a line |
 | seek slider, elapsed time | not shown: a live stream cannot seek |
 
@@ -191,7 +156,7 @@ not by a row highlight, an arrow in a corner, or a column.
 
 Keep:
 
-- playlist files as the organising unit
+- a list of stations the app carries
 - a board of station cards, each with its own cover
 - live track information in the window title
 - small binary, no installer ceremony, no telemetry
@@ -218,10 +183,9 @@ rules the card states follow.
 
 | Step | Deliverable | Proves |
 |---|---|---|
-| M0 (done) | one station address plays from the CLI, ICY metadata split from audio | the risky part: ICY demux, decode, audio out |
-| M1 (done) | `.m3u8` load, a board of station cards, click-to-play and pause, the playing card highlighted | the UX shape |
+| M0 (done) | one station's audio plays, ICY metadata split from the audio | the risky part: ICY demux, decode, audio out |
+| M1 (done) | a board of station cards, click-to-play and pause, the playing card highlighted | the UX shape |
 | M2 (done) | window title, reconnect with backoff, stall detection, volume | survives reality |
-| M3 (done) | SomaFM's directory imports into a playlist of its own | the app fills itself |
 
 The list ends there. radio2000 is a playlist player, not a media library, and the
 features beyond this point were dropped on purpose rather than deferred.
@@ -232,21 +196,17 @@ features beyond this point were dropped on purpose rather than deferred.
   with length-prefixed metadata. Feed that to symphonia directly and it desyncs on
   the first metadata update. Demux first. `reqwest` passes `icy-metaint` through
   as a header.
-- **`.m3u8` is ambiguous.** A station list and an HLS manifest look alike. Sniff
-  for `#EXT-X-STREAM-INF` and segment URLs, or you will "play" two seconds and
-  report success.
 - **Reconnect is a feature.** Stations drop at random. Exponential backoff, a retry
   cap, and a line on the card that says what is happening.
 - **HE-AAC/SBR support in symphonia is patchy.** Test the real SomaFM variants
   (`mp3-128`, `aac-64`, `aacp-64`) before promising them; keep an ffmpeg decode
   fallback behind a feature flag.
-- **Playlist persistence as plain `.m3u8`** so the app and foobar2000 share files.
 
 ## Status
 
-The board, playback, pause at live, the window title, the volume rail, the
-reconnect and stall handling, and the SomaFM import all work. A release build is
-one binary: `target\release\radio2000.exe`, no installer, no side files. GitHub
+The board, playback, pause at live, the window title, the volume rail, and the
+reconnect and stall handling all work. A release build is one binary:
+`target\release\radio2000.exe`, no installer, no side files, no console. GitHub
 checks every push to `master` with `cargo fmt --check`, `cargo clippy` and `cargo
 test`, and a `radio2000-v*` tag is built and published as a release. Nothing else
 is planned; a defect in what is here is the only kind of change this app takes.

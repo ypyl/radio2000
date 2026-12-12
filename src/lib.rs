@@ -16,7 +16,6 @@ pub mod resample;
 pub mod retry;
 pub mod scene;
 pub mod sink;
-pub mod somafm;
 pub mod stations;
 pub mod status;
 pub mod store;
