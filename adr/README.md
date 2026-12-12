@@ -16,6 +16,7 @@ the old one Superseded.
 | [0005](0005-json-with-serde-json.md) | Read the station directories' JSON with `serde_json`, without derives | Accepted |
 | [0006](0006-render-on-the-cpu.md) | Render the window on the CPU, not on the GPU | Accepted |
 | [0007](0007-windows-metadata.md) | Put the author's metadata in the executable, without signing it | Accepted |
+| [0008](0008-gui-only.md) | The app is a window and nothing else | Accepted |
 
 ## Adding a decision
 

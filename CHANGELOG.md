@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The app is a window and nothing else.** The command line, the SomaFM import
+  and playlist files have left the program: the release takes no arguments, opens
+  on its 27 stations and reads no file besides the state it writes. The list is
+  edited in `src/stations.rs`. Everything the window does is unchanged.
+
 ## radio2000-v0.1.2
 
 - **The app opens one window, not two.** The release is now built as a Windows

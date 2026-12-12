@@ -114,16 +114,6 @@ impl Store {
         let _ = self.save();
     }
 
-    /// Remembers several styles with one write, for an import.
-    pub fn remember_styles<'a>(&mut self, styles: impl IntoIterator<Item = (&'a str, &'a str)>) {
-        for (address, style) in styles {
-            self.state
-                .styles
-                .insert(address.to_string(), style.to_string());
-        }
-        let _ = self.save();
-    }
-
     /// Remembers the volume and writes the file. A failed write is dropped.
     pub fn remember_volume(&mut self, percent: u32) {
         self.state.volume = percent.min(sink::FULL);

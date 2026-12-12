@@ -1,53 +1,8 @@
-//! The now-playing line and the status line under the list.
-
-/// The format of what is playing, in the shape a foobar2000 listener reads.
-///
-/// A station that announces no bitrate still gets a line: the gap says so
-/// instead of pushing the other facts out of place.
-pub fn line(codec: Option<&str>, bitrate: Option<&str>, sample_rate: u32, channels: u16) -> String {
-    let codec = codec.unwrap_or("audio");
-    let bitrate = match bitrate {
-        Some(kbps) => format!("{kbps} kbps"),
-        None => "bitrate unknown".to_string(),
-    };
-    let layout = match channels {
-        1 => "mono".to_string(),
-        2 => "stereo".to_string(),
-        other => format!("{other} channels"),
-    };
-    format!("{codec} | {bitrate} | {sample_rate} Hz | {layout}")
-}
+//! The lines the window shows about a stream, cleaned for the screen.
 
 /// The line while a retry waits, so the listener knows why the sound stopped.
 pub fn reconnecting(attempt: u32, seconds: u64) -> String {
     format!("reconnecting in {seconds}s (attempt {attempt})")
-}
-
-/// The last title the station announced.
-///
-/// A station sends an empty title when it has nothing new to say, so the line
-/// keeps what it had instead of printing a blank.
-#[derive(Debug, Default)]
-pub struct TitleLine {
-    current: Option<String>,
-}
-
-impl TitleLine {
-    /// Takes a raw title from the stream and returns the line to show, if it
-    /// changed.
-    pub fn update(&mut self, raw: &str) -> Option<&str> {
-        let title = one_line(raw, TITLE_LIMIT);
-        if title.is_empty() {
-            return None;
-        }
-        self.current = Some(title);
-        self.current.as_deref()
-    }
-
-    /// The title currently shown, if any.
-    pub fn current(&self) -> Option<&str> {
-        self.current.as_deref()
-    }
 }
 
 /// How much of a station's title the now-playing line shows.
@@ -83,52 +38,6 @@ pub(crate) fn one_line(raw: &str, limit: usize) -> String {
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_title_with_control_characters_is_cleaned() {
-        let mut line = TitleLine::default();
-        assert_eq!(
-            line.update("\u{7}Artist - Track\u{7}"),
-            Some("Artist - Track")
-        );
-    }
-
-    #[test]
-    fn a_control_only_title_keeps_the_previous_one() {
-        let mut line = TitleLine::default();
-        assert_eq!(line.update("first"), Some("first"));
-        assert_eq!(line.update("\u{7}\u{1b}"), None);
-        assert_eq!(line.current(), Some("first"));
-    }
-
-    #[test]
-    fn a_long_title_is_capped() {
-        let mut line = TitleLine::default();
-        let title = "x".repeat(500);
-        assert_eq!(line.update(&title).map(str::len), Some(200));
-    }
-
-    /// Scenario: the status line names the playing station's format.
-    #[test]
-    fn the_status_line_names_the_playing_stations_format() {
-        assert_eq!(
-            line(Some("MP3"), Some("128"), 44_100, 2),
-            "MP3 | 128 kbps | 44100 Hz | stereo"
-        );
-    }
-
-    /// Scenario: a station that announces no bitrate still shows its format.
-    #[test]
-    fn a_station_that_announces_no_bitrate_still_shows_its_format() {
-        assert_eq!(
-            line(Some("AAC"), None, 22_050, 1),
-            "AAC | bitrate unknown | 22050 Hz | mono"
-        );
-        assert_eq!(
-            line(None, Some("64"), 48_000, 2),
-            "audio | 64 kbps | 48000 Hz | stereo"
-        );
-    }
-
     /// Scenario: the window says the station is reconnecting.
     #[test]
     fn the_reconnect_line_names_the_wait_and_the_attempt() {
@@ -137,5 +46,24 @@ mod tests {
             "reconnecting in 4s (attempt 3)",
             "the line a listener reads while a retry waits"
         );
+    }
+
+    #[test]
+    fn a_title_with_control_characters_is_cleaned() {
+        assert_eq!(
+            one_line("\u{7}Artist - Track\u{7}", TITLE_LIMIT),
+            "Artist - Track"
+        );
+    }
+
+    #[test]
+    fn a_control_only_title_cleans_to_nothing() {
+        assert_eq!(one_line("\u{7}\u{1b}", TITLE_LIMIT), "");
+    }
+
+    #[test]
+    fn a_long_title_is_capped() {
+        let title = "x".repeat(500);
+        assert_eq!(one_line(&title, TITLE_LIMIT).len(), TITLE_LIMIT);
     }
 }

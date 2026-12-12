@@ -17,40 +17,6 @@ error because of it.
 - **THEN** the window opens with nothing selected and in playlist order
 - **AND** the app keeps running
 
-### Requirement: A station directory becomes a playlist
-
-The app SHALL turn the stations of a station directory into a playlist file of
-its own, SHALL name that file and how many stations it holds, and SHALL leave
-the listener's other files alone.
-
-#### Scenario: an imported directory becomes a playlist
-- **WHEN** the listener asks for the SomaFM directory
-- **THEN** a playlist file of its own holds one entry per station the directory
-  lists
-- **AND** the app names the file and the number of stations
-
-#### Scenario: an import replaces the file the last import wrote
-- **WHEN** the same directory is imported twice
-- **THEN** the file holds each station once
-- **AND** the listener's own playlist is unchanged
-
-#### Scenario: a directory that cannot be reached writes nothing
-- **WHEN** the directory cannot be reached or answers with an error
-- **THEN** the app reports it in one sentence
-- **AND** exits with a failure status
-- **AND** no playlist file is written
-
-### Requirement: A station's own words cannot break the playlist
-
-The app SHALL keep a station's title and address inside the entry they belong
-to, so that a title carrying a line break or a playlist directive cannot become
-a second entry or a directive.
-
-#### Scenario: a title with a line break stays one entry
-- **WHEN** an imported station's title carries a line break and a directive
-- **THEN** the playlist holds one entry for that station
-- **AND** the title is shown without the line break
-
 ### Requirement: A card plays and pauses its station
 
 The app SHALL start a station when its card is pressed, SHALL stop the sound when
@@ -160,17 +126,11 @@ SHALL carry no such line.
 - **THEN** its card says why, in one line
 - **AND** no station is marked as playing
 
-### Requirement: The window opens on a station list the app carries
+### Requirement: The window opens on the stations the app carries
 
-The app SHALL open the window on the stations it carries when the listener gives
-it no playlist, and SHALL open a playlist the listener names instead of them.
+The app SHALL open the window on the stations it carries.
 
 #### Scenario: the window opens on the app's own stations
-- **WHEN** the app starts with no playlist
+- **WHEN** the app starts
 - **THEN** the window shows the stations the app carries
 - **AND** the listener needed no file
-
-#### Scenario: a playlist replaces the app's own stations
-- **WHEN** the app starts with a playlist
-- **THEN** the window shows that playlist's stations
-- **AND** none of the app's own stations appears unless the playlist holds it

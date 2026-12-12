@@ -1,10 +1,9 @@
-//! Scenario tests for the ICY framing and the now-playing line.
+//! Scenario tests for the ICY framing.
 
 use std::io::{Cursor, Read};
 use std::sync::{Arc, Mutex};
 
 use radio2000::icy::IcyReader;
-use radio2000::status::TitleLine;
 
 /// One metadata block, length-prefixed, as a station sends it.
 fn metadata(title: &str) -> Vec<u8> {
@@ -45,9 +44,8 @@ fn metadata_bytes_are_absent_from_the_audio() {
     assert_eq!(audio, b"abcdabcdabcd");
 }
 
-/// Scenario: a new title replaces the old one.
 #[test]
-fn a_new_title_replaces_the_old_one() {
+fn a_new_title_is_reported_when_it_arrives() {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&seen);
     let mut reader = IcyReader::new(
@@ -60,16 +58,10 @@ fn a_new_title_replaces_the_old_one() {
     let mut audio = Vec::new();
     reader.read_to_end(&mut audio).unwrap();
     assert_eq!(*seen.lock().unwrap(), vec!["one", "two"]);
-
-    let mut line = TitleLine::default();
-    assert_eq!(line.update("one"), Some("one"));
-    assert_eq!(line.update("two"), Some("two"));
-    assert_eq!(line.current(), Some("two"));
 }
 
-/// Scenario: an empty update keeps the previous title.
 #[test]
-fn an_empty_update_keeps_the_previous_title() {
+fn an_empty_block_reports_nothing() {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let sink = Arc::clone(&seen);
     let mut reader = IcyReader::new(
@@ -82,11 +74,6 @@ fn an_empty_update_keeps_the_previous_title() {
     let mut audio = Vec::new();
     reader.read_to_end(&mut audio).unwrap();
     assert_eq!(*seen.lock().unwrap(), vec!["one"]);
-
-    let mut line = TitleLine::default();
-    assert_eq!(line.update("one"), Some("one"));
-    assert_eq!(line.update(""), None);
-    assert_eq!(line.current(), Some("one"));
 }
 
 #[test]
