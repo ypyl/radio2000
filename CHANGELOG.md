@@ -5,6 +5,8 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+## radio2000-v0.2.0
+
 - **The app is a window and nothing else.** The command line, the SomaFM import
   and playlist files have left the program: the release takes no arguments, opens
   on its 27 stations and reads no file besides the state it writes. The list is
