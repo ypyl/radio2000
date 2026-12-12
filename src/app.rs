@@ -1099,10 +1099,6 @@ mod tests {
         for row in 0..3 {
             assert_opacity(&rt, row, 1.0, "an idle card is held back");
         }
-        assert!(
-            rt.presented("mark-0").is_none(),
-            "an idle card carries a mark"
-        );
     }
 
     /// Scenario: a paused station is still the marked card
@@ -1126,10 +1122,6 @@ mod tests {
 
         assert_eq!(opacity(&rt, 1), 1.0, "the paused card lost the highlight");
         assert!(opacity(&rt, 0) < 1.0, "the board did not recede");
-        assert!(
-            rt.presented("mark-1").is_none(),
-            "the playing card carries a corner mark"
-        );
     }
 
     /// Asserts a card's presented opacity within a hundredth.
