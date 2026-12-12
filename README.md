@@ -1,5 +1,7 @@
 # radio2000
 
+[![CI](https://github.com/ypyl/radio2000/actions/workflows/ci.yml/badge.svg)](https://github.com/ypyl/radio2000/actions/workflows/ci.yml)
+
 A radio-stream player for Windows: one small window, a board of the stations you
 listen to, and nothing else. No account, no telemetry, no library to index.
 
@@ -10,6 +12,14 @@ about what is playing, a volume control, and a small binary that starts at once.
 
 Reference screenshot of the workflow this replaces:
 `docs/reference/foobar2000-radio-playlist.png`.
+
+## Download
+
+The latest release is on the
+[Releases page](https://github.com/ypyl/radio2000/releases/latest). Take
+`radio2000-<version>-windows-x64.zip`, extract it, and run `radio2000.exe`. It is
+a Windows x64 binary; nothing else is needed, and it opens on the 27 stations it
+carries.
 
 ## What it is
 
@@ -73,8 +83,8 @@ cargo build --release
 ```
 
 Every published release carries `radio2000-<version>-windows-x64.zip` on the
-repository's Releases page: the binary, the README and the changelog. Download it,
-extract it and run the exe.
+[Releases page](https://github.com/ypyl/radio2000/releases): the binary, the
+README and the changelog, built by the release workflow from the tag.
 
 SomaFM's stations, with one command:
 
@@ -208,6 +218,7 @@ features beyond this point were dropped on purpose rather than deferred.
 
 The board, playback, pause at live, the window title, the volume rail, the
 reconnect and stall handling, and the SomaFM import all work. A release build is
-one binary: `target\release\radio2000.exe`, no installer, no side files. Nothing
-else is planned; a defect in what is here is the only kind of change this app
-takes.
+one binary: `target\release\radio2000.exe`, no installer, no side files. GitHub
+checks every push to `master` with `cargo fmt --check`, `cargo clippy` and `cargo
+test`, and a `radio2000-v*` tag is built and published as a release. Nothing else
+is planned; a defect in what is here is the only kind of change this app takes.
