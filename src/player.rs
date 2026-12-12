@@ -109,8 +109,13 @@ impl Player {
 
                 let started = station.genre.clone();
                 let started_events = Arc::clone(&events);
-                let mut on_progress = move |progress: engine::Progress| {
+                let mut played = false;
+                let mut on_progress = |progress: engine::Progress| {
                     if let engine::Progress::Format(_) = progress {
+                        // The sink opened and the stream says what it carries.
+                        // From here a failure is a drop of a listen that played,
+                        // not a refusal of one that never started.
+                        played = true;
                         started_events(Event::Started {
                             id,
                             genre: started.clone(),
@@ -119,14 +124,15 @@ impl Player {
                 };
 
                 let mut sink = CpalSink::with_volume(Arc::clone(&volume));
-                attempt(engine::play_until(
+                let report = engine::play_until(
                     station.reader,
                     &mut sink,
                     None,
                     &stop,
                     &paused,
                     &mut on_progress,
-                ))
+                );
+                attempt(report, played)
             };
 
             let waiting_events = Arc::clone(&events);
@@ -195,12 +201,15 @@ impl Player {
 
 /// Reads one finished connection as a retry decision.
 ///
-/// A live station has no end, so both arms are a drop: the stream ended, or it
-/// stopped because the socket closed or went silent.
-fn attempt(report: crate::Result<engine::Report>) -> retry::Attempt {
-    match report {
-        Ok(_) => retry::Attempt::Dropped("the stream ended".to_string()),
-        Err(err) => retry::Attempt::Dropped(err.to_string()),
+/// A live station has no end, so a listen that played and then ended is a drop:
+/// the stream ended, or it stopped because the socket closed or went silent. A
+/// listen that never reached audio is a refusal, whichever layer said so: a
+/// codec this build lacks, a rate it cannot use, or no output device.
+fn attempt(report: crate::Result<engine::Report>, played: bool) -> retry::Attempt {
+    match (report, played) {
+        (Ok(_), _) => retry::Attempt::Dropped("the stream ended".to_string()),
+        (Err(err), false) => retry::Attempt::Refused(err.to_string()),
+        (Err(err), true) => retry::Attempt::Dropped(err.to_string()),
     }
 }
 
@@ -216,10 +225,24 @@ mod tests {
         let report = Err(crate::Error::Stream(
             "the stream stopped: operation timed out".to_string(),
         ));
-        let decision = attempt(report);
+        let decision = attempt(report, true);
         assert!(
             matches!(&decision, retry::Attempt::Dropped(reason) if reason.contains("timed out")),
             "{decision:?} is not a retry"
+        );
+    }
+
+    /// A listen that never reached audio is a refusal, so it is reported at once
+    /// instead of waiting out the retries.
+    #[test]
+    fn a_listen_that_never_played_is_not_retried() {
+        let error = crate::Error::Stream(
+            "this build cannot play this stream's audio; it plays MP3 and AAC".to_string(),
+        );
+        let decision = attempt(Err(error), false);
+        assert!(
+            matches!(&decision, retry::Attempt::Refused(reason) if reason.contains("MP3 and AAC")),
+            "{decision:?} is not a refusal"
         );
     }
 
