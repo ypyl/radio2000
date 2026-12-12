@@ -11,7 +11,7 @@ listen to, and nothing else. No account, no telemetry, no library to index.
 
 Not a port of foobar2000. foobar2000 is closed-source C++ licensed "all rights
 reserved", so there is nothing to migrate. What this app copies is the shape of
-the job: a playlist of stream addresses as the unit, one line of live information
+the job: a list of stream addresses as the unit, one line of live information
 about what is playing, a volume control, and a small binary that starts at once.
 
 Reference screenshot of the workflow this replaces:
@@ -29,7 +29,7 @@ carries.
 
 ## What it is
 
-Every station in a playlist is a card, five to a line, in the playlist's order. A
+Every station the app carries is a card, five to a line, in its list's order. A
 card is a small abstract cover drawn for that station, with the station's own name
 in the middle and nothing else written on it.
 
@@ -119,9 +119,9 @@ live; the playing card is the highlighted one; the title follows the station and
 its track; a stream that drops or goes silent is started again; the window opens on
 the station and volume you left.
 
-That is the whole app. Search over a station directory, several playlists open at
+That is the whole app. Search over a station directory, several lists open at
 once, favourites, a tray icon and keyboard transport were considered and are out of
-scope: radio2000 stays a playlist player with one board. So are the command line,
+scope: radio2000 is one board of the stations it carries. So are the command line,
 the SomaFM import and playlist files, which have left the program; the list is
 `src/stations.rs`. The UI framework was chosen against the running pipeline, not
 before it; see `adr/0001-rust-desktop-player.md`.
@@ -146,7 +146,7 @@ has nothing to seek. The redesign starts from what a stream does know.
 | `Artist/album` (style) | the cover's colour and motif, one per station |
 | `Now playing` | the window title, with the station's name |
 | `Codec`, `Bitrate`, sample rate | not shown: the card carries only the station's name |
-| `#`, sortable columns | the playlist's order, five cards to a line |
+| `#`, sortable columns | the list's order, five cards to a line |
 | seek slider, elapsed time | not shown: a live stream cannot seek |
 
 The board is the list. The station you are on is shown by the card that stands out,
@@ -187,7 +187,7 @@ rules the card states follow.
 | M1 (done) | a board of station cards, click-to-play and pause, the playing card highlighted | the UX shape |
 | M2 (done) | window title, reconnect with backoff, stall detection, volume | survives reality |
 
-The list ends there. radio2000 is a playlist player, not a media library, and the
+The list ends there. radio2000 is a station player, not a media library, and the
 features beyond this point were dropped on purpose rather than deferred.
 
 ## Known hazards

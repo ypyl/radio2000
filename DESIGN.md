@@ -7,34 +7,19 @@ colour and the kit come from; this file says why they are those.
 
 | Role | Value | Used for |
 |---|---|---|
-| Window background | `tok::theme` `bg` (`#F0F1F4` light) | The whole window, and the list's surface |
-| Control surface | `card` (white) | Standard buttons |
-| Hairline | `card_border` (10% ink) | Standard buttons |
-| Ink | `text` | Labels and station names |
-| Muted ink | `text_muted` | Column headers, styles, addresses that are gone |
-| Hover | `hover` (7% ink) | Any control under the pointer |
-| Press | `press` (12% ink) | A control being pressed, and a selected row |
-| Accent | the kit's accent blue | The one primary action, and the playing mark |
+| Window background | `tok::theme` `bg` (`#F0F1F4` light) | The whole window |
+| Muted ink | `text_secondary` | The volume number under the rail |
+| Hover | `hover` (7% ink) | A card under the pointer |
+| Press | `press` (12% ink) | A card being pressed |
+| Accent | the kit's accent blue | The volume level: the one colour that means "interactive" |
 
-## Buttons
-
-Two kinds, no others:
-
-- **Primary**: the accent fill with white ink. Exactly one per screen, and it is
-  the action the window exists for: `Pause` / `Play`.
-- **Standard**: the control surface, a hairline border, ink text. Everything
-  else: `Previous`, `Next`.
-
-Both are 32 px tall, 6 px radius, 14 px of side padding, and carry a hover
-overlay and a press overlay. Neither is ever a flat grey slab with no state: a
-control that does not answer the pointer does not look like a control.
-
-The label is the action, not the state: the button says `Pause` while the station
-plays and `Play` while it is paused.
+A card's name and its playing ring wear the cover's own ink, not a role above:
+they have to clear the contrast floor against that cover, which the window
+colours cannot promise.
 
 ## The board
 
-- Every station is a card, five to a line, in the playlist's order.
+- Every station is a card, five to a line, in the list's order.
 - A card is a cover, not a panel: a two-colour wash, one geometric motif at an
   edge, and the station's name centred on it. The middle of the card belongs to
   the name; the art stays at the edges and in the corners.
@@ -47,8 +32,8 @@ plays and `Play` while it is paused.
   drawn at 70 per cent. A board with nothing playing is even, and a paused station
   keeps the highlight because it is still the station the listener is on.
 - The card carries one short line only when something is happening to it: `paused`,
-  the reconnect message, or the failure sentence. The style, the now-playing
-  title, the format line and the listening time are not written on a card.
+  the reconnect message, or the failure sentence. The style and the now-playing
+  title are not written on a card.
 - The name is 13 points, weight 600, at most two lines, in the cover's ink. The
   ink is part of the cover, chosen so the name clears 4.5:1 against every colour
   the cover can put behind it.
@@ -88,11 +73,5 @@ amplitude is out of reach.
 - [Color in Windows](https://learn.microsoft.com/en-us/windows/apps/design/style/color):
   accent used sparingly, for state and emphasis; colour is not the only
   differentiator (checked 2026-12-10).
-- [Buttons](https://learn.microsoft.com/en-us/windows/apps/design/controls/buttons):
-  one or two actions at a time, short verb labels, clear purpose and state
-  (checked 2026-12-10).
-- [Fluent 2](https://fluent2.microsoft.design/), the current Microsoft design
-  system. Fluent 2's list views use a neutral selected surface with an accent
-  indicator.
 - Material sliders: the inactive track is neutral and only the passed part takes
   the emphasis colour.

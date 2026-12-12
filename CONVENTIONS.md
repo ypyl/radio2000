@@ -12,17 +12,18 @@ Modules and files are `snake_case`, types are `UpperCamelCase`, and the crate is
 
 ## Error handling and logging
 
-A network or decode failure returns an error value, and the binary edge turns it
-into one sentence a listener can act on, never a panic or a debug dump.
-Log through one logger chosen at startup; anything printed for a user goes
-through the CLI or the status line, so a test can read it.
+A network or decode failure returns an error value, and the window turns it into
+one sentence a listener can act on, never a panic or a debug dump. A failure a
+listener must see reaches the card or the window title; `eprintln!` is only for
+what no one can act on, such as the window icon, and a release build has no
+console to show it.
 
 ## Testing
 
 Unit tests live beside the module they prove, integration tests in `tests/`, and
 a spec scenario title is the test name that carries it.
-Anything that parses bytes (ICY metadata, playlist formats, HLS detection) ships
-a trimmed fixture under `tests/fixtures/`, never a captured full stream.
+Anything that parses bytes (ICY metadata, an audio stream) ships a trimmed
+fixture under `tests/fixtures/`, never a captured full stream.
 
 ## Dependencies
 
@@ -44,5 +45,6 @@ Ignore build output by a path anchored at the repository root: `/target/`, never
 `target/`. An unanchored pattern also matches a directory of that name deeper in
 the tree, so a build can drop files a page loads and still succeed on the machine
 that already has them.
-Scratch files, captures and gate pages live in `.tmp/`; runtime data such as
-playlists and history belongs in the user's profile, never in the repository.
+Scratch files, captures and gate pages live in `.tmp/`; runtime data such as the
+remembered station and volume belongs in the user's profile, never in the
+repository.
