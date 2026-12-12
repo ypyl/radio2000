@@ -138,8 +138,9 @@ with no sound device.
 
 The command line prints one line at a time: the station, its genre if it
 announced one, `MP3 | 128 kbps | 44100 Hz | stereo`, and then a line for each
-now-playing update. The window shows the station and the track instead, in its
-title.
+now-playing update. Those modes print in a development build (`cargo run`); a
+release build is a Windows GUI program and opens the board, so run the release to
+listen. The window shows the station and the track instead, in its title.
 
 `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test`
 are the commands the gate runs.
