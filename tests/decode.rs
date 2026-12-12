@@ -2,6 +2,7 @@
 
 use std::fs::File;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 
 use radio2000::engine::{self, StreamFormat};
 use radio2000::sink::Sink;
@@ -45,7 +46,14 @@ fn fixture(name: &str) -> PathBuf {
 fn a_streams_audio_becomes_playable_samples() {
     let file = File::open(fixture("tone-1s.mp3")).expect("the tone fixture is missing");
     let mut sink = Collector::default();
-    let report = engine::play(file, &mut sink, None, &mut |_| {}).expect("decode failed");
+    let report = engine::play_until(
+        file,
+        &mut sink,
+        &AtomicBool::new(false),
+        &AtomicBool::new(false),
+        &mut |_| {},
+    )
+    .expect("decode failed");
 
     let format = sink.format.expect("the format was never announced");
     assert_eq!(format.sample_rate, 44_100);

@@ -2,6 +2,7 @@
 
 use std::fs::File;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 
 use radio2000::engine;
 use radio2000::sink::Sink;
@@ -42,7 +43,14 @@ fn fixture(name: &str) -> PathBuf {
 fn an_aac_stream_is_decoded_to_playable_samples() {
     let file = File::open(fixture("tone-1s.aac")).expect("the AAC fixture is missing");
     let mut sink = Collector::default();
-    let report = engine::play(file, &mut sink, None, &mut |_| {}).expect("AAC decode failed");
+    let report = engine::play_until(
+        file,
+        &mut sink,
+        &AtomicBool::new(false),
+        &AtomicBool::new(false),
+        &mut |_| {},
+    )
+    .expect("AAC decode failed");
 
     assert_eq!(sink.rate, 44_100);
     assert_eq!(sink.channels, 2);

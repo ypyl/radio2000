@@ -18,14 +18,8 @@ pub const SILENCE: Duration = Duration::from_secs(10);
 pub struct Station {
     /// Audio bytes only, metadata blocks stripped.
     pub reader: IcyReader<Response>,
-    /// The name the station announces, if any.
-    pub name: Option<String>,
-    /// The bitrate the station announces, in kbps.
-    pub bitrate: Option<String>,
     /// The genre the station announces, if any.
     pub genre: Option<String>,
-    /// The content type it answered with.
-    pub content_type: Option<String>,
 }
 
 /// How the request names itself.
@@ -79,20 +73,14 @@ pub fn open_within(
             .map(str::to_string)
     };
 
-    let name = header("icy-name");
-    let bitrate = header("icy-br");
     let genre = header("icy-genre");
-    let content_type = header("content-type");
     let metaint = header("icy-metaint")
         .and_then(|value| value.parse::<usize>().ok())
         .unwrap_or(0);
 
     Ok(Station {
         reader: IcyReader::new(response, metaint, on_title),
-        name,
-        bitrate,
         genre,
-        content_type,
     })
 }
 

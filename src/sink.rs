@@ -4,9 +4,6 @@
 //! card: the decoder does not know whether it feeds a device or a file.
 
 use std::collections::VecDeque;
-use std::fs::File;
-use std::io::{BufWriter, Seek, SeekFrom, Write};
-use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -268,99 +265,6 @@ fn own_format(device: &cpal::Device) -> Result<cpal::SupportedStreamConfig> {
         .ok_or_else(|| Error::Audio("the output device offers no 32-bit float format".to_string()))
 }
 
-/// Writes 16-bit PCM to a WAV file, patching the sizes when it closes.
-pub struct WavSink {
-    writer: Option<BufWriter<File>>,
-    data_bytes: u32,
-    sample_rate: u32,
-    channels: u16,
-}
-
-impl WavSink {
-    /// A sink that will write to this path.
-    pub fn new(path: impl AsRef<Path>) -> Result<Self> {
-        let file = File::create(path.as_ref())?;
-        Ok(WavSink {
-            writer: Some(BufWriter::new(file)),
-            data_bytes: 0,
-            sample_rate: 44_100,
-            channels: 2,
-        })
-    }
-}
-
-impl Sink for WavSink {
-    fn open(&mut self, sample_rate: u32, channels: u16) -> Result<()> {
-        self.sample_rate = sample_rate;
-        self.channels = channels;
-        let writer = self
-            .writer
-            .as_mut()
-            .ok_or_else(|| Error::Io(std::io::Error::other("the file is already closed")))?;
-        writer.write_all(&wav_header(sample_rate, channels, 0))?;
-        Ok(())
-    }
-
-    fn write(&mut self, samples: &[f32]) -> Result<()> {
-        let writer = self
-            .writer
-            .as_mut()
-            .ok_or_else(|| Error::Io(std::io::Error::other("the file is already closed")))?;
-        let mut bytes = Vec::with_capacity(samples.len() * 2);
-        for sample in samples {
-            let value = (sample.clamp(-1.0, 1.0) * f32::from(i16::MAX)) as i16;
-            bytes.extend_from_slice(&value.to_le_bytes());
-        }
-        writer.write_all(&bytes)?;
-        // shortcut: the header's sizes are 32-bit, so a recording past 4 GiB
-        // (about 6.7 hours of 44.1 kHz stereo) keeps 4 GiB in its header and
-        // plays short. Upgrade to an RF64 header when a recording that long is a
-        // real use.
-        self.data_bytes = self.data_bytes.saturating_add(bytes.len() as u32);
-        Ok(())
-    }
-
-    fn finish(&mut self) -> Result<()> {
-        let Some(writer) = self.writer.take() else {
-            return Ok(());
-        };
-        let mut file = writer
-            .into_inner()
-            .map_err(|err| Error::Io(std::io::Error::other(err.to_string())))?;
-        file.seek(SeekFrom::Start(0))?;
-        file.write_all(&wav_header(
-            self.sample_rate,
-            self.channels,
-            self.data_bytes,
-        ))?;
-        file.flush()?;
-        Ok(())
-    }
-}
-
-/// A canonical 44-byte WAV header for 16-bit PCM.
-fn wav_header(sample_rate: u32, channels: u16, data_bytes: u32) -> [u8; 44] {
-    let channels = u32::from(channels);
-    let bits = 16u32;
-    let block_align = channels * bits / 8;
-    let byte_rate = sample_rate * block_align;
-    let mut header = [0u8; 44];
-    header[0..4].copy_from_slice(b"RIFF");
-    header[4..8].copy_from_slice(&(36 + data_bytes).to_le_bytes());
-    header[8..12].copy_from_slice(b"WAVE");
-    header[12..16].copy_from_slice(b"fmt ");
-    header[16..20].copy_from_slice(&16u32.to_le_bytes());
-    header[20..22].copy_from_slice(&1u16.to_le_bytes());
-    header[22..24].copy_from_slice(&(channels as u16).to_le_bytes());
-    header[24..28].copy_from_slice(&sample_rate.to_le_bytes());
-    header[28..32].copy_from_slice(&byte_rate.to_le_bytes());
-    header[32..34].copy_from_slice(&(block_align as u16).to_le_bytes());
-    header[34..36].copy_from_slice(&(bits as u16).to_le_bytes());
-    header[36..40].copy_from_slice(b"data");
-    header[40..44].copy_from_slice(&data_bytes.to_le_bytes());
-    header
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -388,19 +292,6 @@ mod tests {
     fn the_top_of_the_rail_is_half_amplitude() {
         assert_eq!(scale(1.0, FULL), 0.5);
         assert_eq!(scale(-1.0, FULL), -0.5);
-    }
-
-    #[test]
-    fn the_header_names_the_format() {
-        let header = wav_header(44_100, 2, 0);
-        assert_eq!(&header[0..4], b"RIFF");
-        assert_eq!(&header[8..12], b"WAVE");
-        assert_eq!(
-            u32::from_le_bytes(header[24..28].try_into().unwrap()),
-            44_100
-        );
-        assert_eq!(u16::from_le_bytes(header[22..24].try_into().unwrap()), 2);
-        assert_eq!(u16::from_le_bytes(header[34..36].try_into().unwrap()), 16);
     }
 
     /// Scenario: a device that stops is treated as dropped

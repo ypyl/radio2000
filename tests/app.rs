@@ -23,8 +23,7 @@ fn three() -> StationList {
 #[test]
 fn selecting_a_station_starts_it() {
     let mut list = three();
-    let index = list.select_row(1).expect("row 1 exists");
-    list.play(index, None);
+    list.play(1);
     assert_eq!(list.selected().unwrap().title, "Alpha");
     assert!(list.is_playing(1));
     assert!(!list.is_playing(0));
@@ -33,10 +32,8 @@ fn selecting_a_station_starts_it() {
 #[test]
 fn the_playing_mark_moves() {
     let mut list = three();
-    let first = list.select_row(0).unwrap();
-    list.play(first, None);
-    let second = list.select_row(2).unwrap();
-    list.play(second, None);
+    list.play(0);
+    list.play(2);
     assert!(!list.is_playing(0));
     assert!(list.is_playing(2));
 }
@@ -44,8 +41,7 @@ fn the_playing_mark_moves() {
 #[test]
 fn the_playing_row_follows_the_station() {
     let mut list = three();
-    let index = list.select_row(1).unwrap();
-    list.play(index, None);
+    list.play(1);
     assert!(list.set_title("Artist - Track"));
     assert_eq!(list.now_playing(), Some("Artist - Track"));
     assert!(list.is_playing(1));
@@ -76,14 +72,4 @@ fn a_style_is_shown_by_its_stations_address() {
     // An empty style is not a style.
     list.set_style("https://example.test/a", "   ");
     assert_eq!(list.style_at(1), Some("Ambient"));
-}
-
-#[test]
-fn selecting_by_row_id_finds_the_station() {
-    let mut list = three();
-    let index = list.select_id("row-2").expect("row-2 exists");
-    assert_eq!(index, 2);
-    assert_eq!(list.selected().unwrap().title, "Bravo");
-    assert!(list.select_id("nonsense").is_none());
-    assert!(list.select_id("row-9").is_none());
 }
