@@ -549,6 +549,21 @@ mod tests {
             Some("https://example.test/1")
         );
         assert_eq!(state.list().playing(), None, "the station started itself");
+
+        // The remembered station is selected, not drawn: the board opens even.
+        let mut rt = rune::Runtime::new(
+            state,
+            view,
+            WINDOW,
+            rune::Env {
+                system_dark: false,
+                scale: 1.0,
+            },
+        );
+        rt.frame(0.0);
+        for row in 0..3 {
+            assert_opacity(&rt, row, 1.0, "the remembered station is marked");
+        }
     }
 
     /// Scenario: a station that left the playlist leaves nothing selected.
