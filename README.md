@@ -13,6 +13,8 @@ about what is playing, a volume control, and a small binary that starts at once.
 Reference screenshot of the workflow this replaces:
 `docs/reference/foobar2000-radio-playlist.png`.
 
+![radio2000's board: 27 station cards, each an abstract cover, with Groove Salad highlighted and its track in the window title](docs/screenshot.png)
+
 ## Download
 
 The latest release is on the
@@ -61,6 +63,27 @@ remembers, in `%APPDATA%\radio2000\state.conf`.
 The window's layout and its text are checked without a screen: the tests render a
 frame and read what it drew, so `cargo test` covers the board. Its icon lives in
 `assets/icon/`, with the script that draws it.
+
+## Stations
+
+The app carries 27 stations and opens on them with no arguments. Every one of them
+plays music without commercial breaks.
+
+| | | |
+|---|---|---|
+| Size Radio | CINEMIX Radio | Dance FM |
+| freeCodeCamp.org Code Radio | Generation Dance Radio | Groove Salad |
+| Dance Wave! | Free Rock | RadioBOSS Stream |
+| Left Coast 70s | Deep Space One | Drone Zone |
+| Space Station Soma | DEF CON Radio | ThistleRadio |
+| Folk Forward | The Trip | Fluid |
+| Suburbs of Goa | Heavyweight Reggae | Illinois Street Lounge |
+| Mission Control | Chillits Radio | Metal Detector |
+| Black Rock FM | Boot Liquor | Xmas in Frisko |
+
+The order is the board's: five to a line, left to right, then down. The list is in
+`src/stations.rs`; each station's cover is keyed to the same stream, so a new
+station added there needs a cover beside it.
 
 ## How to run
 
