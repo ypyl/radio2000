@@ -137,14 +137,30 @@ The app SHALL open the window on the stations it carries.
 - **THEN** the window shows the stations the app carries
 - **AND** the listener needed no file
 
-### Requirement: The window never hides a station
+### Requirement: Every card keeps one size
 
-The window SHALL open at a size that shows every station the app carries, and
-SHALL NOT let the listener make it smaller than the size at which every card is
-on screen. That floor SHALL follow the number of stations, so a longer list
-keeps every card on screen without the listener resizing the window.
+The window SHALL draw every card at the same fixed width and height at every
+size of the window, and SHALL keep the same gap between every two neighbouring
+cards, in both directions.
 
-#### Scenario: a short window still reaches every station
-- **WHEN** the listener makes the window as small as it will go
-- **THEN** every station's card is on screen
-- **AND** the last station can be pressed without making the window larger
+#### Scenario: every card keeps one size
+- **WHEN** the listener resizes the window
+- **THEN** every card keeps the same width and height
+- **AND** the gaps between cards stay even
+
+### Requirement: The board scrolls when it does not fit
+
+The window SHALL open at a size that does not follow the length of the playlist,
+and SHALL NOT lay a card out under the window's edge where the listener cannot
+reach it. When the cards do not fit the window, the board SHALL scroll so that
+every card can be reached.
+
+#### Scenario: a long playlist scrolls in a short window
+- **WHEN** the playlist holds more stations than a short window can show
+- **THEN** the board scrolls
+- **AND** scrolling brings the last station's card into the window
+
+#### Scenario: the window opens at its own size whatever the playlist
+- **WHEN** the app opens a longer playlist than the one it opens with
+- **THEN** the window opens at the same size
+- **AND** the board scrolls rather than the window growing
