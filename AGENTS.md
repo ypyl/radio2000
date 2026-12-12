@@ -714,10 +714,10 @@ workflow started by hand is `gh workflow run <file>`, and that file has to
 declare `workflow_dispatch`, because gh refuses one that does not.
 `scripts/check-change.sh` checks both when the Trigger names a workflow.
 
-- Trigger:
-- Wait:
-- Status:
-- Logs:
+- Trigger: push (`.github/workflows/ci.yml` runs on every push to `master`)
+- Wait: `gh run watch $(gh run list --branch <branch> --limit 1 --json databaseId --jq '.[0].databaseId') --exit-status`
+- Status: `gh run list --branch <branch> --limit 1`
+- Logs: `gh run view --log-failed $(gh run list --branch <branch> --limit 1 --json databaseId --jq '.[0].databaseId')`
 
 ### Deploy
 
@@ -734,10 +734,10 @@ Rollback puts the previous version back, and says how long that stays possible.
 
 A block is all four lines or none. `none` is a value; an empty line is a bug.
 
-- Release:
-- Deploy:
-- Smoke:
-- Rollback:
+- Release: `gh workflow run release.yml -f version=<semver>`
+- Deploy: `none` (a desktop binary has no server to ship to; the release is the deployment)
+- Smoke: `gh release view radio2000-v<semver> --json url,assets --jq '.url, (.assets[].name)'`
+- Rollback: `gh release delete radio2000-v<semver> --yes --cleanup-tag`
 
 ## Files
 
