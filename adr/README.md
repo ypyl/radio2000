@@ -12,6 +12,10 @@ the old one Superseded.
 | [0001](0001-rust-desktop-player.md) | Rust desktop app for Windows, playlists on disk | Accepted |
 | [0002](0002-rune-ui.md) | Build the window with rune | Accepted |
 | [0003](0003-check-reads-source.md) | The invariant check reads source, not build output | Accepted |
+| [0004](0004-listening-state.md) | Keep the listening state in the user's profile as a line file | Accepted |
+| [0005](0005-json-with-serde-json.md) | Read the station directories' JSON with `serde_json`, without derives | Accepted |
+| [0006](0006-render-on-the-cpu.md) | Render the window on the CPU, not on the GPU | Accepted |
+| [0007](0007-windows-metadata.md) | Put the author's metadata in the executable, without signing it | Accepted |
 
 ## Adding a decision
 
