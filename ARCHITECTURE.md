@@ -88,8 +88,8 @@ flowchart TB
 
 | Element | Responsibility | Path | Technology |
 |---|---|---|---|
-| Desktop player | Reads the playlist, shows the station list, runs the play loop, decodes, writes audio, imports a directory | `src/main.rs`, `src/app.rs`, `src/list.rs`, `src/player.rs`, `src/stream.rs`, `src/icy.rs`, `src/engine.rs`, `src/sink.rs`, `src/somafm.rs` | Rust 2024, `rune` for the window, `symphonia` to decode, `cpal` for output, `reqwest` for the stream and the directory, `serde_json` for the directory document |
-| State | The station that was selected, the sort, the volume, and the style of every station the app has learned, between sessions | `%APPDATA%\radio2000\state.conf` | Line file, `key=value`, ADR 0004 |
+| Desktop player | Reads the playlist, shows the board of station cards, runs the play loop, decodes, writes audio, imports a directory | `src/main.rs`, `src/app.rs`, `src/list.rs`, `src/player.rs`, `src/stream.rs`, `src/icy.rs`, `src/engine.rs`, `src/sink.rs`, `src/somafm.rs` | Rust 2024, `rune` for the window, `symphonia` to decode, `cpal` for output, `reqwest` for the stream and the directory, `serde_json` for the directory document |
+| State | The station that was selected, the volume, and the style of every station the app has learned, between sessions | `%APPDATA%\radio2000\state.conf` | Line file, `key=value`, ADR 0004 |
 | Imported playlist | The stations an import wrote, opened like any playlist | `%APPDATA%\radio2000\somafm.m3u8` | Extended M3U |
 
 The window, the audio worker thread, and the decoder are inside the one process
@@ -98,8 +98,9 @@ ever needs out-of-process decoding, which nothing asks for today.
 
 ## Open questions
 
-None. Station search over radio-browser.info is M3 work, not an element of the
-system yet.
+None. Station search, several playlists, favourites, a tray icon and media keys
+were considered and are out of scope: the app is a playlist player, and it stays
+one.
 
 ## Links
 
