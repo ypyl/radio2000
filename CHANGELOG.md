@@ -14,10 +14,12 @@ are in `AGENTS.md` under **Versions and changelog**.
   be decoded, or a sound device that will not open, is now reported immediately
   instead of being retried for half a minute as if it had dropped.
 
-- **The window keeps every station on screen.** Resizing the window smaller no
-  longer hides the last rows behind the window edge: the window stops at the size
-  where the whole board fits, and opens tall enough for the stations the app
-  carries.
+- **The board keeps one card size, and scrolls when it cannot fit.** A wider or
+  taller window no longer stretches the cards or spreads the lines apart: every
+  card is the same size with the same gap, and as many fit on a line as the width
+  allows. The window opens at its own size whatever the playlist holds and can be
+  made shorter; a board taller than the window scrolls instead of hiding its last
+  rows.
 
 ## radio2000-v0.2.0
 

@@ -2,7 +2,7 @@
 
 use rune::tok::{self, type_};
 use rune::{
-    Align, App, AppHandle, AppSpec, Color, Cx, El, GridTrack, Phase, Tx, col, el, row, text,
+    Align, App, AppHandle, AppSpec, Color, Cx, El, Phase, ScrollSpec, Tx, col, el, row, text,
 };
 
 use crate::list::{StationList, row_id};
@@ -13,10 +13,10 @@ use crate::sink;
 use crate::status;
 use crate::store::Store;
 
-/// How many cards fit on one line of the board.
-const COLUMNS: usize = 5;
+/// The width of one card, in points.
+const CARD_WIDTH: f32 = 176.0;
 /// The height of one card, in points.
-const CARD: f32 = 92.0;
+const CARD_HEIGHT: f32 = 92.0;
 /// The gap between two cards on the board, in points.
 const GAP: f32 = 8.0;
 /// The margin around the window's content, and between the board and the rail,
@@ -26,8 +26,13 @@ const PAD: f32 = 14.0;
 const WINDOW_WIDTH: f32 = 1000.0;
 /// The narrowest the window may be made, in points.
 const NARROWEST: f32 = 420.0;
-/// The height the window opens at, in points. A longer list raises it.
+/// The height the window opens at, in points.
 const WINDOW_HEIGHT: f32 = 620.0;
+/// The shortest the window may be made, in points. The board scrolls below the
+/// height its cards need.
+const SHORTEST: f32 = 320.0;
+/// The board's scroll viewport, named so a test can read its scroll range.
+const BOARD: &str = "board";
 /// A card's corner radius, and the radius its cover is clipped to.
 const RADIUS: f32 = 8.0;
 /// How strongly every card that is not the playing one is drawn, so the one
@@ -336,9 +341,8 @@ fn card(s: &AppState, at: usize, c: &Chrome) -> El {
     }
 
     el().key(row_id(entry))
-        .w_full()
-        .min_w(0.0)
-        .h(CARD)
+        .w(CARD_WIDTH)
+        .h(CARD_HEIGHT)
         .padding(10.0)
         .radius(RADIUS)
         .clip_rounded(RADIUS)
@@ -372,20 +376,25 @@ fn card(s: &AppState, at: usize, c: &Chrome) -> El {
         .child(body)
 }
 
-/// The stations, as cards, in the playlist's order, five to a line.
+/// The stations, as cards, in the playlist's order, wrapped to the window's width.
 ///
-/// A grid, not five grown rows: a cell is a fifth of the line whatever fills it,
-/// so the last line's cards are the width of every other line's.
+/// Every card is the same size. A line holds as many cards as fit across the
+/// board, and the next card starts a new line, so the window's width decides how
+/// many are on a line rather than how wide they are. The viewport around them
+/// scrolls when the cards are taller than the window and draws the window's own
+/// scroll bar.
 fn board(s: &AppState, c: &Chrome) -> El {
-    let mut board = col()
-        .w_full()
-        .min_h(0.0)
-        .gap(GAP)
-        .grid_columns(&[GridTrack::new(0.0, 1.0); COLUMNS]);
+    let mut cards = row().w_full().min_w(0.0).flex_wrap().gap(GAP);
     for row in 0..s.list.len() {
-        board = board.child(card(s, row, c));
+        cards = cards.child(card(s, row, c));
     }
-    board
+    col()
+        .key(BOARD)
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .scroll(ScrollSpec::default())
+        .child(cards)
 }
 
 /// The volume, as a vertical rail down the right edge of the window.
@@ -451,32 +460,32 @@ pub fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .gap(PAD)
         .padding(PAD)
         .fill(c.t.bg)
-        .child(board(s, &c).grow(1.0).min_h(0.0))
+        .child(board(s, &c))
         .child(volume_rail(s.volume, &c))
 }
 
 /// The window icon: a broadcast dot and two arcs, drawn by `assets/icon/make_icon.py`.
 pub const ICON: &[u8] = include_bytes!("../assets/icon/radio2000-256.png");
 
-/// The smallest window that shows the whole board, in points.
+/// The smallest window the listener can make, in points.
 ///
-/// The board does not scroll, so a window shorter than this leaves its last rows
-/// outside the frame, where nothing can reach them.
-fn minimum_size(stations: usize) -> (f32, f32) {
-    let rows = stations.div_ceil(COLUMNS).max(1) as f32;
-    (NARROWEST, rows * CARD + (rows - 1.0) * GAP + 2.0 * PAD)
+/// The board scrolls, so the floor no longer follows the number of stations: it
+/// only has to leave a usable piece of the board and the volume rail in view.
+fn minimum_size() -> (f32, f32) {
+    (NARROWEST, SHORTEST)
 }
 
-/// The size the window opens at: the app's own, taller when the list is longer.
-fn opening_size(stations: usize) -> (f32, f32) {
-    (WINDOW_WIDTH, WINDOW_HEIGHT.max(minimum_size(stations).1))
+/// The size the window opens at, in points. The board scrolls rather than the
+/// window growing with the playlist.
+fn opening_size() -> (f32, f32) {
+    (WINDOW_WIDTH, WINDOW_HEIGHT)
 }
 
 /// The window the app runs: its opening size and the floor it may not go below.
-fn window_spec(stations: usize) -> AppSpec<AppState> {
+fn window_spec() -> AppSpec<AppState> {
     AppSpec {
-        min_size: Some(minimum_size(stations)),
-        ..AppSpec::new("radio2000", opening_size(stations), || unreachable!(), view)
+        min_size: Some(minimum_size()),
+        ..AppSpec::new("radio2000", opening_size(), || unreachable!(), view)
     }
 }
 
@@ -487,7 +496,7 @@ pub fn open(entries: Vec<Entry>) {
     if let Err(err) = rune::set_app_icon(ICON.to_vec()) {
         eprintln!("radio2000: {err}");
     }
-    let spec = window_spec(entries.len());
+    let spec = window_spec();
     // Painted on the CPU, never on the GPU: ADR 0006. The device alone costs
     // about 50 MB of private bytes for a window that uses no GPU feature.
     let app = App::new(spec).cpu_first(rune::CpuFirst::Only);
@@ -931,55 +940,28 @@ mod tests {
         );
     }
 
-    /// Scenario: a short window still reaches every station
+    /// Scenario: the window opens at its own size whatever the playlist
     #[test]
-    fn a_short_window_still_reaches_every_station() {
-        // The app's list is six rows of five, and the last card ends at the
-        // bottom margin.
-        assert_eq!(minimum_size(27), (420.0, 620.0));
-        assert_eq!(opening_size(27), (1000.0, 620.0));
-        // A longer list raises the floor and the opening height, rather than
-        // leaving a row outside the window.
-        assert_eq!(minimum_size(31), (420.0, 720.0));
-        assert_eq!(opening_size(31), (1000.0, 720.0));
+    fn the_window_opens_at_its_own_size_whatever_the_playlist() {
+        // The opening size and the floor do not follow the station count, so a
+        // longer playlist scrolls rather than asking for a taller window.
+        assert_eq!(opening_size(), (1000.0, 620.0));
+        assert_eq!(minimum_size(), (420.0, 320.0));
 
-        // The window is handed that floor, not only a number computed beside it.
-        let spec = window_spec(27);
-        assert_eq!(spec.min_size, Some((420.0, 620.0)));
+        // The window is handed those sizes, not only numbers computed beside them.
+        let spec = window_spec();
+        assert_eq!(spec.min_size, Some((420.0, 320.0)));
         assert_eq!(spec.size, (1000.0, 620.0));
-
-        for stations in [27, 31] {
-            let (_, floor) = minimum_size(stations);
-            let mut rt = rune::Runtime::new(
-                AppState::for_test(entries(stations)),
-                view,
-                (1000.0, floor),
-                rune::Env {
-                    system_dark: false,
-                    scale: 1.0,
-                },
-            );
-            rt.frame(0.0);
-            let [_, y, _, h] = rt
-                .presented(&row_id(stations - 1))
-                .unwrap_or_else(|| panic!("the last of {stations} cards is not in the frame"))
-                .0;
-            assert!(
-                y + h <= floor,
-                "the last of {stations} cards ends at {}, the window at {floor}",
-                y + h
-            );
-        }
     }
 
     /// The window the frame tests lay out: the app's own opening size.
     const WINDOW: (f32, f32) = (1000.0, 620.0);
 
-    fn framed(count: usize) -> rune::Runtime<AppState> {
+    fn framed_at(count: usize, window: (f32, f32)) -> rune::Runtime<AppState> {
         let mut rt = rune::Runtime::new(
             AppState::for_test(entries(count)),
             view,
-            WINDOW,
+            window,
             rune::Env {
                 system_dark: false,
                 scale: 1.0,
@@ -989,27 +971,87 @@ mod tests {
         rt
     }
 
-    /// The board is a grid, so a cell is a fifth of the line whatever fills it and
-    /// the last line's two cards are the width of the first line's five.
+    fn framed(count: usize) -> rune::Runtime<AppState> {
+        framed_at(count, WINDOW)
+    }
+
+    /// Scenario: every card keeps one size
     #[test]
-    fn every_card_on_the_board_is_the_same_width() {
-        // Seven stations: a full line, a full line, and two cards on the last.
-        let rt = framed(7);
-        let widths: Vec<(usize, f32)> = (0..7)
-            .map(|row| {
-                let (rect, _) = rt
-                    .presented(&row_id(row))
-                    .unwrap_or_else(|| panic!("card {row} is not in the frame"));
-                (row, rect[2])
-            })
-            .collect();
-        let first = widths[0].1;
-        for (row, width) in &widths {
+    fn every_card_keeps_one_size() {
+        // Seven stations, at the opening width and at a width that fits fewer
+        // cards to a line.
+        for window in [(1000.0, 620.0), (800.0, 620.0)] {
+            let rt = framed_at(7, window);
+            let rects: Vec<[f32; 4]> = (0..7)
+                .map(|row| {
+                    rt.presented(&row_id(row))
+                        .unwrap_or_else(|| panic!("card {row} is not in the frame"))
+                        .0
+                })
+                .collect();
+            for (row, rect) in rects.iter().enumerate() {
+                assert!(
+                    (rect[2] - CARD_WIDTH).abs() <= 1.0,
+                    "card {row} is {} points wide, not {CARD_WIDTH}",
+                    rect[2]
+                );
+                assert!(
+                    (rect[3] - CARD_HEIGHT).abs() <= 1.0,
+                    "card {row} is {} points tall, not {CARD_HEIGHT}",
+                    rect[3]
+                );
+            }
+
+            // The gap right of card 0 and the gap under it are the same, so the
+            // spaces between cards are even in both directions.
+            let sideways = rects[1][0] - (rects[0][0] + rects[0][2]);
+            let down = rects[5][1] - (rects[0][1] + rects[0][3]);
             assert!(
-                (width - first).abs() <= 1.0,
-                "card {row} is {width} points wide, card 0 is {first}"
+                sideways > GAP - 1.0 && sideways <= GAP + 1.0,
+                "the gap between cards in a line is {sideways}, not {GAP}"
+            );
+            assert!(
+                down > GAP - 1.0 && down <= GAP + 1.0,
+                "the gap between lines is {down}, not {GAP}"
             );
         }
+    }
+
+    /// Scenario: a long playlist scrolls in a short window
+    #[test]
+    fn a_long_playlist_scrolls_in_a_short_window() {
+        // The whole board fits the opening window: nothing to scroll.
+        let rt = framed(27);
+        let (_, max) = rt
+            .scroll_max_f64(BOARD)
+            .expect("the board has no scroll viewport");
+        assert!(max <= 0.5, "the board scrolls in the window it opens at");
+
+        // A short window holds part of the board, and the last card is past its
+        // bottom edge until the board is scrolled.
+        let mut rt = framed_at(27, (1000.0, 400.0));
+        let (_, max) = rt
+            .scroll_max_f64(BOARD)
+            .expect("the board has no scroll viewport");
+        assert!(max > 0.0, "the board does not scroll in a short window");
+
+        rt.wheel(500.0, 200.0, -10_000.0);
+        rt.frame(1.0 / 60.0);
+        rt.frame(1.0 / 60.0);
+        let (_, offset) = rt
+            .scroll_offset_f64(BOARD)
+            .expect("the board has no scroll viewport");
+        assert!(offset > 0.0, "the wheel did not move the board");
+
+        let [_, y, _, h] = rt
+            .presented(&row_id(26))
+            .expect("the last card is not in the frame after scrolling")
+            .0;
+        assert!(
+            y + h <= 400.0,
+            "the last card ends at {}, the window at 400",
+            y + h
+        );
     }
 
     /// The rail is the last thing in the window's row and as tall as the window's

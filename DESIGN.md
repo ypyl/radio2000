@@ -19,7 +19,10 @@ colours cannot promise.
 
 ## The board
 
-- Every station is a card, five to a line, in the list's order.
+- Every station is a card in the list's order.
+- A card is one size: its width and height do not follow the window, and the gap
+  between two cards is the same in both directions. A line holds as many cards as
+  fit across the board, and the next card starts a new line at its own size.
 - A card is a cover, not a panel: a two-colour wash, one geometric motif at an
   edge, and the station's name centred on it. The middle of the card belongs to
   the name; the art stays at the edges and in the corners.
@@ -37,10 +40,10 @@ colours cannot promise.
 - The name is 13 points, weight 600, at most two lines, in the cover's ink. The
   ink is part of the cover, chosen so the name clears 4.5:1 against every colour
   the cover can put behind it.
-- Cards fill the window's width evenly, so the last line has the same card widths
-  as the first. The board is a five-column grid: a cell is a fifth of the line
-  whatever fills it, and a short last line leaves its cells empty rather than
-  handing their width to the cards that are there.
+- The board scrolls when the cards do not fit the window, and the window shows
+  its scroll bar. A wide window leaves a margin to the right of the last card on
+  a line and a tall one leaves one below the last line; it never stretches or
+  spaces out the cards. The window opens at one size whatever the playlist holds.
 
 ## The volume
 

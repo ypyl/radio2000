@@ -29,9 +29,11 @@ carries.
 
 ## What it is
 
-Every station the app carries is a card, five to a line, in its list's order. A
-card is a small abstract cover drawn for that station, with the station's own name
-in the middle and nothing else written on it.
+Every station the app carries is a card, in its list's order. Every card is the
+same size: as many as fit sit on a line, the rest wrap to the next, and the
+board scrolls when the window is too short for them. A card is a small abstract
+cover drawn for that station, with the station's own name in the middle and
+nothing else written on it.
 
 Press a card to play that station, press it again to pause, and press once more to
 come back at live. The card that is playing is the one card at full strength; the
@@ -85,7 +87,7 @@ plays music without commercial breaks.
 | Mission Control | Chillits Radio | Metal Detector |
 | Black Rock FM | Boot Liquor | Xmas in Frisko |
 
-The order is the board's: five to a line, left to right, then down. The list is in
+The order is the board's: left to right, then down. The list is in
 `src/stations.rs`; each station's cover is keyed to the same stream, so a new
 station added there needs a cover beside it.
 
@@ -146,7 +148,7 @@ has nothing to seek. The redesign starts from what a stream does know.
 | `Artist/album` (style) | the cover's colour and motif, one per station |
 | `Now playing` | the window title, with the station's name |
 | `Codec`, `Bitrate`, sample rate | not shown: the card carries only the station's name |
-| `#`, sortable columns | the list's order, five cards to a line |
+| `#`, sortable columns | the list's order, one card size |
 | seek slider, elapsed time | not shown: a live stream cannot seek |
 
 The board is the list. The station you are on is shown by the card that stands out,
