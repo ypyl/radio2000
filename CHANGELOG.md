@@ -5,6 +5,8 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+## radio2000-v0.1.1
+
 - **The app's file says who made it.** The executable now carries the product
   name, the author (Yauhen Pyl), the copyright, the version of the release and the
   app's icon in its Windows properties and in Task Manager. It is still not
