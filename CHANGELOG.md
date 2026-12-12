@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The window keeps every station on screen.** Resizing the window smaller no
+  longer hides the last rows behind the window edge: the window stops at the size
+  where the whole board fits, and opens tall enough for the stations the app
+  carries.
+
 ## radio2000-v0.2.0
 
 - **The app is a window and nothing else.** The command line, the SomaFM import
