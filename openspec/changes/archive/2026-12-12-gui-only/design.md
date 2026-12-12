@@ -53,7 +53,7 @@ importer from the player's description.
 
 ## Checking it
 
-- `cargo tree -i serde_json` finds nothing.
+- `cargo tree -i serde_json` no longer lists this crate as a dependent; the\n  library stays only as one of rune's own dependencies.
 - `cargo test` passes with the removed modules and tests gone.
 - `ls target/release` after a build: one exe; running it with any arguments opens
   the board and ignores them.
