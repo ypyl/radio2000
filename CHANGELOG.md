@@ -5,6 +5,8 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+## radio2000-v0.1.0
+
 - **The app opens on its own stations.** Running it with no arguments opens the
   board of the 27 stations the app was made for: no playlist to keep, no path to
   remember, nothing to set up. `--playlist` still opens any other list, and a
