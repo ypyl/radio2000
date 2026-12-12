@@ -5,6 +5,8 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+## radio2000-v0.3.0
+
 - **A sound device that stops is reported.** If the output device stops taking
   audio, the station no longer hangs in silence: the app gives up on the device,
   says the station is being retried, and starts it again under the reconnect
