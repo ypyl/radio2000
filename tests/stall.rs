@@ -102,7 +102,6 @@ fn a_silent_stream_is_given_up_on() {
     let error = engine::play_until(
         station.reader,
         &mut sink,
-        None,
         &AtomicBool::new(false),
         &AtomicBool::new(false),
         &mut |_| {},
@@ -145,7 +144,6 @@ fn a_stream_that_keeps_sending_audio_is_not_interrupted() {
     let report = engine::play_until(
         station.reader,
         &mut sink,
-        None,
         &AtomicBool::new(false),
         &AtomicBool::new(false),
         &mut |_| {},

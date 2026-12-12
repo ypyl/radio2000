@@ -107,7 +107,7 @@ impl AppState {
         if let Some(store) = &mut self.store {
             store.remember_station(&address);
         }
-        self.list.play(entry, None);
+        self.list.play(entry);
         // A station starts playing, even when the one before it was paused.
         self.paused = false;
         self.failure = None;
@@ -598,7 +598,10 @@ mod tests {
         state.press_row(2);
 
         assert_eq!(state.list().playing(), Some(2));
-        assert_eq!(state.list().selected_row(), Some(2));
+        assert_eq!(
+            state.list().selected().map(|entry| entry.address.as_str()),
+            Some("https://example.test/2")
+        );
     }
 
     /// Scenario: pressing the playing card pauses and plays it again.

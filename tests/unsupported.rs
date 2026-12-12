@@ -2,6 +2,7 @@
 
 use std::fs::File;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
 
 use radio2000::engine;
 use radio2000::sink::Sink;
@@ -33,7 +34,13 @@ fn fixture(name: &str) -> PathBuf {
 fn an_unsupported_codec_is_reported_plainly() {
     let file = File::open(fixture("tone-1s-opus.ogg")).expect("the Opus fixture is missing");
     let mut sink = Sinkhole;
-    let error = match engine::play(file, &mut sink, None, &mut |_| {}) {
+    let error = match engine::play_until(
+        file,
+        &mut sink,
+        &AtomicBool::new(false),
+        &AtomicBool::new(false),
+        &mut |_| {},
+    ) {
         Ok(_) => panic!("the Opus stream decoded, which it should not"),
         Err(error) => error.to_string(),
     };

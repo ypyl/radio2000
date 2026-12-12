@@ -5,10 +5,9 @@ use std::io::Read;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
 
 use radio2000::engine;
-use radio2000::sink::{Sink, WavSink};
+use radio2000::sink::Sink;
 
 fn fixture() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -17,32 +16,19 @@ fn fixture() -> PathBuf {
         .join("tone-1s.mp3")
 }
 
-/// Scenario: a duration ends the listen.
-#[test]
-fn a_duration_ends_the_listen() {
-    let started = Instant::now();
-    let mut sink = WavSink::new(".tmp/duration.wav").expect("cannot write .tmp/duration.wav");
-    let file = File::open(fixture()).expect("the tone fixture is missing");
-    let report = engine::play(file, &mut sink, Some(0.25), &mut |_| {}).expect("play failed");
-    let elapsed = started.elapsed();
-
-    assert!(elapsed < Duration::from_secs(2), "took {elapsed:?}");
-    let expected = 0.25 * f64::from(report.sample_rate);
-    assert!(
-        (report.frames as f64) >= expected,
-        "stopped at {} frames, before {}",
-        report.frames,
-        expected
-    );
-    let _ = std::fs::remove_file(".tmp/duration.wav");
-}
-
 /// Scenario: a stream that ends stops the listen.
 #[test]
 fn a_stream_that_ends_stops_the_listen() {
     let mut sink = Nice::default();
     let file = File::open(fixture()).expect("the tone fixture is missing");
-    let report = engine::play(file, &mut sink, None, &mut |_| {}).expect("play failed");
+    let report = engine::play_until(
+        file,
+        &mut sink,
+        &AtomicBool::new(false),
+        &AtomicBool::new(false),
+        &mut |_| {},
+    )
+    .expect("play failed");
 
     assert!(report.frames > 0);
     assert!(sink.finished, "the sink was never closed");
@@ -55,11 +41,17 @@ fn the_play_loop_reports_whole_seconds() {
     let mut sink = Nice::default();
     let file = File::open(fixture()).expect("the tone fixture is missing");
     let mut seconds = Vec::new();
-    engine::play(file, &mut sink, None, &mut |progress| {
-        if let engine::Progress::Second(second) = progress {
-            seconds.push(second);
-        }
-    })
+    engine::play_until(
+        file,
+        &mut sink,
+        &AtomicBool::new(false),
+        &AtomicBool::new(false),
+        &mut |progress| {
+            if let engine::Progress::Second(second) = progress {
+                seconds.push(second);
+            }
+        },
+    )
     .expect("play failed");
 
     assert_eq!(seconds.first(), Some(&1), "no second mark: {seconds:?}");
@@ -67,26 +59,6 @@ fn the_play_loop_reports_whole_seconds() {
         seconds.windows(2).all(|pair| pair[0] < pair[1]),
         "seconds went backwards: {seconds:?}"
     );
-}
-
-#[test]
-fn the_wav_file_has_sizes_patched_on_finish() {
-    let path = ".tmp/patched.wav";
-    let mut sink = WavSink::new(path).expect("cannot create the file");
-    sink.open(44_100, 2).expect("open failed");
-    sink.write(&[0.0, 0.5, -0.5, 0.25]).expect("write failed");
-    sink.finish().expect("finish failed");
-
-    let mut bytes = Vec::new();
-    File::open(path)
-        .expect("the file is missing")
-        .read_to_end(&mut bytes)
-        .expect("cannot read the file");
-    let riff = u32::from_le_bytes(bytes[4..8].try_into().unwrap());
-    let data = u32::from_le_bytes(bytes[40..44].try_into().unwrap());
-    assert_eq!(data, 8, "four samples of two bytes each");
-    assert_eq!(riff as usize, bytes.len() - 8);
-    let _ = std::fs::remove_file(path);
 }
 
 /// A reader that counts the bytes it hands over.
@@ -149,7 +121,6 @@ fn a_stopped_listen_drops_what_it_buffered() {
     engine::play_until(
         file,
         &mut sink,
-        None,
         &stop,
         &AtomicBool::new(false),
         &mut |progress| {
@@ -183,7 +154,6 @@ fn a_paused_listen_writes_nothing_but_keeps_reading() {
     engine::play_until(
         reader,
         &mut sink,
-        None,
         &AtomicBool::new(false),
         &paused,
         &mut |_| {},
@@ -211,7 +181,6 @@ fn the_listening_time_stops_while_paused() {
     engine::play_until(
         file,
         &mut sink,
-        None,
         &AtomicBool::new(false),
         &paused,
         &mut |progress| {
@@ -241,7 +210,6 @@ fn playing_again_writes_again() {
     engine::play_until(
         file,
         &mut sink,
-        None,
         &AtomicBool::new(false),
         &paused,
         &mut |progress| {

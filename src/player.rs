@@ -124,14 +124,8 @@ impl Player {
                 };
 
                 let mut sink = CpalSink::with_volume(Arc::clone(&volume));
-                let report = engine::play_until(
-                    station.reader,
-                    &mut sink,
-                    None,
-                    &stop,
-                    &paused,
-                    &mut on_progress,
-                );
+                let report =
+                    engine::play_until(station.reader, &mut sink, &stop, &paused, &mut on_progress);
                 attempt(report, played)
             };
 
@@ -188,14 +182,6 @@ impl Player {
     /// The volume in use, as a percentage.
     pub fn volume(&self) -> u32 {
         self.volume.load(Ordering::Relaxed)
-    }
-
-    /// Stops the current listen, if any.
-    pub fn stop(&self) {
-        let mut current = self.current.lock().unwrap_or_else(|err| err.into_inner());
-        if let Some(listen) = current.take() {
-            listen.stop.store(true, Ordering::Relaxed);
-        }
     }
 }
 

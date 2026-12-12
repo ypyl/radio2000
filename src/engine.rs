@@ -59,39 +59,16 @@ pub struct Report {
     pub channels: u16,
 }
 
-/// Plays everything the reader carries, until the duration expires or it ends.
+/// Plays until the stream ends or `stop` is set.
 ///
-/// The reader is what the ICY layer hands over: audio bytes only. A duration of
-/// `None` plays until the stream ends.
-pub fn play<R>(
-    reader: R,
-    sink: &mut dyn Sink,
-    max_seconds: Option<f64>,
-    on_progress: &mut dyn FnMut(Progress),
-) -> Result<Report>
-where
-    R: Read + Send + Sync + 'static,
-{
-    play_until(
-        reader,
-        sink,
-        max_seconds,
-        &AtomicBool::new(false),
-        &AtomicBool::new(false),
-        on_progress,
-    )
-}
-
-/// Plays until the duration expires, the stream ends, or `stop` is set.
-///
-/// The stop flag is what lets the window move to another station without
-/// waiting for the current one to fail or finish. While `paused` is set the
-/// stream is still read but nothing is decoded, written, or counted, so playing
-/// again is at live and the listening time does not run.
+/// The reader is what the ICY layer hands over: audio bytes only. The stop flag
+/// is what lets the window move to another station without waiting for the
+/// current one to fail or finish. While `paused` is set the stream is still read
+/// but nothing is decoded, written, or counted, so playing again is at live and
+/// the listening time does not run.
 pub fn play_until<R>(
     reader: R,
     sink: &mut dyn Sink,
-    max_seconds: Option<f64>,
     stop: &AtomicBool,
     paused: &AtomicBool,
     on_progress: &mut dyn FnMut(Progress),
@@ -148,11 +125,6 @@ where
     loop {
         if stop.load(Ordering::Relaxed) {
             stopped = true;
-            break;
-        }
-        if let Some(max) = max_seconds
-            && frames as f64 >= max * f64::from(sample_rate)
-        {
             break;
         }
         let packet = match format.next_packet() {

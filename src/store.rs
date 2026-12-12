@@ -82,21 +82,11 @@ impl Store {
         }
     }
 
-    /// The path the state is written to.
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
     /// Reads the file, keeping what it found. A missing or broken file is the
     /// defaults, and never an error.
     pub fn load(&mut self) -> State {
         self.state = read(&self.path).unwrap_or_default();
         self.state.clone()
-    }
-
-    /// What the store holds now.
-    pub fn state(&self) -> &State {
-        &self.state
     }
 
     /// Remembers the station and writes the file. A failed write is dropped.

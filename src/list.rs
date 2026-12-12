@@ -29,13 +29,8 @@ impl StationList {
     }
 
     /// The number of rows shown.
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.entries.len()
-    }
-
-    /// Whether the list is empty.
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
     }
 
     /// The station shown at a row.
@@ -43,21 +38,9 @@ impl StationList {
         self.entries.get(row)
     }
 
-    /// The row the selection sits on.
-    pub fn selected_row(&self) -> Option<usize> {
-        self.selected
-    }
-
     /// The station the selection names.
     pub fn selected(&self) -> Option<&Entry> {
         self.selected.and_then(|index| self.entries.get(index))
-    }
-
-    /// Selects a row. Returns the entry index, which the caller plays.
-    pub fn select_row(&mut self, row: usize) -> Option<usize> {
-        let index = self.entry_at(row)?;
-        self.selected = Some(index);
-        Some(index)
     }
 
     /// The entry whose station has this address, if the list holds it.
@@ -75,20 +58,10 @@ impl StationList {
         Some(index)
     }
 
-    /// Selects the entry with this id, as the window reports it.
-    pub fn select_id(&mut self, id: &str) -> Option<usize> {
-        let index = parse_row_id(id)?;
-        if index >= self.entries.len() {
-            return None;
-        }
-        self.selected = Some(index);
-        Some(index)
-    }
-
     /// Marks an entry as the one playing and clears what the old one announced.
-    pub fn play(&mut self, index: usize, title: Option<String>) {
+    pub fn play(&mut self, index: usize) {
         self.playing = Some(index);
-        self.now_playing = title;
+        self.now_playing = None;
         self.selected = Some(index);
     }
 
@@ -163,8 +136,4 @@ impl StationList {
 /// Row ids the window hands back, `row-<entry>`.
 pub fn row_id(entry: usize) -> String {
     format!("row-{entry}")
-}
-
-fn parse_row_id(id: &str) -> Option<usize> {
-    id.strip_prefix("row-")?.parse().ok()
 }
