@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **A sound device that stops is reported.** If the output device stops taking
+  audio, the station no longer hangs in silence: the app gives up on the device,
+  says the station is being retried, and starts it again under the reconnect
+  rules.
+
 - **A station that cannot play says so at once.** A stream that opens but cannot
   be decoded, or a sound device that will not open, is now reported immediately
   instead of being retried for half a minute as if it had dropped.
