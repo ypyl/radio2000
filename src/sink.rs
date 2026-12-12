@@ -9,7 +9,7 @@ use std::io::{BufWriter, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
@@ -24,6 +24,11 @@ const QUIETEST: f32 = 0.0009;
 /// What the top of the rail plays. A desktop listener never needs full, so the
 /// rail stops at half amplitude.
 const LOUDEST: f32 = 0.5;
+/// How long a write waits for the device to make room before the device is
+/// treated as stopped.
+const STALLED: Duration = Duration::from_secs(5);
+/// How often a waiting write looks at the queue.
+const POLL: Duration = Duration::from_millis(10);
 
 /// One sample at a volume percentage. Zero is silence and the top of the rail is
 /// half amplitude.
@@ -68,6 +73,8 @@ pub struct CpalSink {
     converter: Converter,
     /// Samples of the device format that the queue may hold.
     capacity: usize,
+    /// How long a write waits for the device before it is given up on.
+    stalled: Duration,
 }
 
 impl Default for CpalSink {
@@ -81,6 +88,7 @@ impl Default for CpalSink {
             device: source,
             converter: Converter::new(source, source),
             capacity: queue_capacity(source),
+            stalled: STALLED,
         }
     }
 }
@@ -103,6 +111,31 @@ impl CpalSink {
         CpalSink {
             volume,
             ..CpalSink::default()
+        }
+    }
+
+    /// Waits until the device has drained the queue back to its cushion.
+    ///
+    /// A device that never makes room is not slow, it has stopped. Waiting for
+    /// its callback would wait forever, and no failure would ever reach the
+    /// window, so the write fails and the retry rules take over.
+    fn wait_for_room(&self) -> Result<()> {
+        let started = Instant::now();
+        loop {
+            let queued = self
+                .queue
+                .lock()
+                .unwrap_or_else(|err| err.into_inner())
+                .len();
+            if queued <= self.capacity {
+                return Ok(());
+            }
+            if started.elapsed() >= self.stalled {
+                return Err(Error::Audio(
+                    "the output device stopped taking audio".to_string(),
+                ));
+            }
+            std::thread::sleep(POLL);
         }
     }
 }
@@ -156,9 +189,6 @@ impl Sink for CpalSink {
     }
 
     fn write(&mut self, samples: &[f32]) -> Result<()> {
-        // Past the cushion, wait for the device to catch up instead of growing
-        // the queue without limit.
-        let cap = self.capacity;
         if self.converter.passthrough() {
             let mut queue = self.queue.lock().unwrap_or_else(|err| err.into_inner());
             queue.extend(samples.iter().copied());
@@ -170,16 +200,7 @@ impl Sink for CpalSink {
         }
         // The device drains the queue from its own thread; wait here instead of
         // growing it without limit.
-        while self
-            .queue
-            .lock()
-            .unwrap_or_else(|err| err.into_inner())
-            .len()
-            > cap
-        {
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        Ok(())
+        self.wait_for_room()
     }
 
     fn flush(&mut self) {
@@ -380,5 +401,34 @@ mod tests {
         );
         assert_eq!(u16::from_le_bytes(header[22..24].try_into().unwrap()), 2);
         assert_eq!(u16::from_le_bytes(header[34..36].try_into().unwrap()), 16);
+    }
+
+    /// Scenario: a device that stops is treated as dropped
+    #[test]
+    fn a_device_that_stops_is_treated_as_dropped() {
+        let limit = Duration::from_millis(80);
+        let mut sink = CpalSink {
+            stalled: limit,
+            ..CpalSink::default()
+        };
+        // One sample past the cushion, and no callback to drain it: the device
+        // has stopped taking audio.
+        let samples = vec![0.0; sink.capacity + 1];
+        let started = Instant::now();
+
+        let error = sink
+            .write(&samples)
+            .expect_err("a stalled device did not fail the write");
+
+        let waited = started.elapsed();
+        assert!(waited >= limit, "the write gave up after only {waited:?}");
+        assert!(
+            waited < Duration::from_secs(2),
+            "the write waited {waited:?} to notice the device stopped"
+        );
+        assert!(
+            error.to_string().contains("stopped taking audio"),
+            "the error does not name the device: {error}"
+        );
     }
 }
