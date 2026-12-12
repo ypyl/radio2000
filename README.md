@@ -72,6 +72,10 @@ A release build puts a single binary at `target\release\radio2000.exe`:
 cargo build --release
 ```
 
+Every published release carries `radio2000-<version>-windows-x64.zip` on the
+repository's Releases page: the binary, the README and the changelog. Download it,
+extract it and run the exe.
+
 SomaFM's stations, with one command:
 
 ```
