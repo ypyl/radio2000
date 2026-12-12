@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>radio2000 — a radio player for Windows</title>
+<meta name="description" content="27 commercial-free radio stations in one small Windows app. No account, no installer, no telemetry.">
+<style>
+  :root {
+    --bg: #14161a;
+    --panel: #1d2026;
+    --ink: #f2f4f7;
+    --muted: #a6adb8;
+    --hair: #2c313a;
+    --accent: #5b8cff;
+    --accent-ink: #0b1020;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 22px; }
+  header { padding: 56px 0 28px; }
+  .name { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: .01em; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px rgba(91,140,255,.18); }
+  h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.1; margin: 26px 0 14px; letter-spacing: -.01em; }
+  .lead { font-size: clamp(17px, 2.2vw, 20px); color: var(--muted); margin: 0 0 28px; max-width: 44ch; }
+  .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .button {
+    display: inline-block; padding: 13px 22px; border-radius: 9px;
+    background: var(--accent); color: var(--accent-ink);
+    font-weight: 650; text-decoration: none; border: 1px solid transparent;
+  }
+  .button.secondary { background: transparent; color: var(--ink); border-color: var(--hair); }
+  .small { color: var(--muted); font-size: 14px; }
+  .shot { margin: 34px 0 0; }
+  .shot img { width: 100%; display: block; border-radius: 12px; border: 1px solid var(--hair); box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  .shot figcaption { color: var(--muted); font-size: 13px; margin-top: 10px; }
+  section { padding: 44px 0; border-top: 1px solid var(--hair); }
+  h2 { font-size: 13px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+  .grid { display: grid; gap: 14px; }
+  .cards { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--hair); border-radius: 12px; padding: 18px 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  ol.steps { margin: 0; padding-left: 22px; }
+  ol.steps li { margin: 0 0 10px; }
+  ol.steps strong { color: var(--ink); }
+  .stations { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .stations div { padding: 10px 0; border-bottom: 1px solid var(--hair); font-size: 15px; }
+  .note { color: var(--muted); font-size: 14px; margin-top: 18px; }
+  footer { padding: 34px 0 60px; color: var(--muted); font-size: 14px; border-top: 1px solid var(--hair); }
+  footer a { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="name"><span class="dot" aria-hidden="true"></span>radio2000</div>
+    <h1>All the stations you listen to.<br>One small window.</h1>
+    <p class="lead">27 radio stations that play music without commercial breaks, in
+      a Windows app that opens on them. No account, no installer, no telemetry.</p>
+    <div class="row">
+      <a class="button" href="https://github.com/ypyl/radio2000/releases/latest">Download for Windows</a>
+      <a class="button secondary" href="#stations">See the stations</a>
+    </div>
+    <p class="small">Windows 10 or 11, 64-bit · free · about 45 MB · nothing else to install</p>
+  </header>
+
+  <figure class="shot">
+    <img src="screenshot.png" alt="radio2000's window: 27 station cards, each a coloured abstract cover with its name, with Groove Salad highlighted as the station that is playing">
+    <figcaption>The board, five stations to a line. The one that is playing is the bright card;
+      the track it is playing is in the window title.</figcaption>
+  </figure>
+
+  <section id="what">
+    <h2>What you get</h2>
+    <div class="grid cards">
+      <div class="card">
+        <h3>One click to listen</h3>
+        <p>Press a station's card and it plays. Press it again to pause, and once more to come back at live.</p>
+      </div>
+      <div class="card">
+        <h3>The track, where you expect it</h3>
+        <p>The window title, the taskbar and Alt-Tab say what is playing: the station and the song.</p>
+      </div>
+      <div class="card">
+        <h3>No commercials</h3>
+        <p>All 27 stations play music without ad breaks.</p>
+      </div>
+      <div class="card">
+        <h3>It remembers you</h3>
+        <p>It opens on the station and the volume you left. Nothing is sent anywhere.</p>
+      </div>
+      <div class="card">
+        <h3>Drops don't stop the music</h3>
+        <p>A stream that drops is started again by itself, and says so on the card while it retries.</p>
+      </div>
+      <div class="card">
+        <h3>Your playlist stays yours</h3>
+        <p>Point it at any <code>.m3u</code> or <code>.m3u8</code> playlist and the board shows that.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <h2>How to start</h2>
+    <div class="grid cards">
+      <div class="card">
+        <ol class="steps">
+          <li><strong>Download</strong> the latest <code>radio2000-…-windows-x64.zip</code> from the
+            <a href="https://github.com/ypyl/radio2000/releases/latest">releases page</a>.</li>
+          <li><strong>Extract</strong> the zip anywhere you like.</li>
+          <li><strong>Run</strong> <code>radio2000.exe</code>. The board opens on the 27 stations.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <p><strong>Have your own playlist?</strong><br>
+          Open a command prompt in the folder and run
+          <code>radio2000.exe --playlist "C:\path\to\stations.m3u8"</code>.
+          The plain file format is the same one many radio players use.</p>
+        <p class="note">Windows may ask once whether you trust the app, because it is not
+          code-signed. Choose “More info”, then “Run anyway”.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="stations">
+    <h2>The 27 stations</h2>
+    <div class="grid stations">
+      <div>Size Radio</div>
+      <div>CINEMIX Radio</div>
+      <div>Dance FM</div>
+      <div>freeCodeCamp.org Code Radio</div>
+      <div>Generation Dance Radio</div>
+      <div>Groove Salad</div>
+      <div>Dance Wave!</div>
+      <div>Free Rock</div>
+      <div>RadioBOSS Stream</div>
+      <div>Left Coast 70s</div>
+      <div>Deep Space One</div>
+      <div>Drone Zone</div>
+      <div>Space Station Soma</div>
+      <div>DEF CON Radio</div>
+      <div>ThistleRadio</div>
+      <div>Folk Forward</div>
+      <div>The Trip</div>
+      <div>Fluid</div>
+      <div>Suburbs of Goa</div>
+      <div>Heavyweight Reggae</div>
+      <div>Illinois Street Lounge</div>
+      <div>Mission Control</div>
+      <div>Chillits Radio</div>
+      <div>Metal Detector</div>
+      <div>Black Rock FM</div>
+      <div>Boot Liquor</div>
+      <div>Xmas in Frisko</div>
+    </div>
+    <p class="note">Most are SomaFM's channels, plus a handful of independent stations. They play
+      ambient, dance, funk and soul, film scores, jazz, folk, reggae, metal and more.</p>
+  </section>
+
+  <section id="questions">
+    <h2>Small print</h2>
+    <div class="grid cards">
+      <div class="card">
+        <h3>Where are my settings?</h3>
+        <p>In <code>%APPDATA%\radio2000\state.conf</code>: the station and the volume. Delete the
+          file to start fresh.</p>
+      </div>
+      <div class="card">
+        <h3>Is anything collected?</h3>
+        <p>No. The app talks to the stations you play and nowhere else. No account, no analytics.</p>
+      </div>
+      <div class="card">
+        <h3>How much does it cost?</h3>
+        <p>Nothing. The source is on <a href="https://github.com/ypyl/radio2000">GitHub</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p>radio2000 · <a href="https://github.com/ypyl/radio2000">source and releases on GitHub</a></p>
+  </footer>
+
+</div>
+</body>
+</html>

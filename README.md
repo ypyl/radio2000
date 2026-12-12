@@ -2,6 +2,10 @@
 
 [![CI](https://github.com/ypyl/radio2000/actions/workflows/ci.yml/badge.svg)](https://github.com/ypyl/radio2000/actions/workflows/ci.yml)
 
+**Looking for the app rather than the code?**
+[radio2000's page](https://ypyl.github.io/radio2000/) has the download, how to
+start, and the station list.
+
 A radio-stream player for Windows: one small window, a board of the stations you
 listen to, and nothing else. No account, no telemetry, no library to index.
 
