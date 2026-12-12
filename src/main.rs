@@ -5,20 +5,21 @@ use std::process::ExitCode;
 use radio2000::engine;
 use radio2000::sink::{CpalSink, Sink, WavSink};
 use radio2000::status::{self, TitleLine};
-use radio2000::{Error, Result, app, playlist, somafm, store, stream};
+use radio2000::{Error, Result, app, playlist, somafm, stations, store, stream};
 
 const USAGE: &str = "\
-radio2000: play one radio station
+radio2000: play radio
 
 usage:
+  radio2000                    open the window on the stations the app carries
+  radio2000 --playlist PATH    open the window on a .m3u or .m3u8 playlist
   radio2000 <address> [--seconds N] [--wav PATH]
-  radio2000 --playlist PATH
   radio2000 --import somafm
 
   <address>        the station's stream address
   --seconds N      stop after N seconds; without it, play until the stream ends
   --wav PATH       write what was decoded to a WAV file instead of playing it
-  --playlist PATH  open the window on a .m3u or .m3u8 playlist
+  --playlist PATH  open the window on another .m3u or .m3u8 playlist
   --import somafm  write the SomaFM stations to a playlist of their own
   -h, --help       show this text
 ";
@@ -40,17 +41,16 @@ fn main() -> ExitCode {
             }
         };
     }
-    if let Some(path) = playlist_arg(&args) {
-        return match playlist::load(&path) {
-            Ok(entries) => {
-                app::open(entries);
-                ExitCode::SUCCESS
-            }
-            Err(err) => {
-                eprintln!("radio2000: {err}");
-                ExitCode::FAILURE
-            }
-        };
+    match window_entries(&args) {
+        Ok(Some(entries)) => {
+            app::open(entries);
+            return ExitCode::SUCCESS;
+        }
+        Ok(None) => {}
+        Err(err) => {
+            eprintln!("radio2000: {err}");
+            return ExitCode::FAILURE;
+        }
     }
     match run(args) {
         Ok(()) => ExitCode::SUCCESS,
@@ -59,6 +59,22 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// The stations the window should open on, when this command line opens one: the
+/// playlist the listener named, or the build's own stations when nothing was
+/// named.
+///
+/// `None` means the command line listens to one address instead of opening a
+/// window.
+fn window_entries(args: &[String]) -> Result<Option<Vec<playlist::Entry>>> {
+    if let Some(path) = playlist_arg(args) {
+        return playlist::load(&path).map(Some);
+    }
+    if args.is_empty() {
+        return Ok(Some(stations::entries()));
+    }
+    Ok(None)
 }
 
 /// Writes a station directory to a playlist of its own in the profile.
@@ -255,6 +271,36 @@ fn parse_seconds(value: &str) -> std::result::Result<f64, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Scenario: a playlist replaces the app's own stations
+    #[test]
+    fn a_playlist_replaces_the_apps_own_stations() {
+        let fixture = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests")
+            .join("fixtures")
+            .join("radio-playlist.m3u8");
+        let args = vec![
+            "--playlist".to_string(),
+            fixture.to_string_lossy().into_owned(),
+        ];
+
+        let entries = window_entries(&args)
+            .expect("the playlist could not be read")
+            .expect("a playlist does not open a window");
+
+        assert_eq!(entries.len(), 26, "the playlist was not the one asked for");
+        assert_eq!(entries[0].title, "atr1e8aswa5tv (radiojar)");
+    }
+
+    #[test]
+    fn an_address_listens_instead_of_opening_a_window() {
+        let args = vec!["https://example.test/live".to_string()];
+        assert!(
+            window_entries(&args)
+                .expect("an address is not a playlist")
+                .is_none()
+        );
+    }
 
     /// The label follows the content type the station announced.
     #[test]

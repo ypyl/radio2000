@@ -5,6 +5,11 @@ are in `AGENTS.md` under **Versions and changelog**.
 
 ## Unreleased
 
+- **The app opens on its own stations.** Running it with no arguments opens the
+  board of the 27 stations the app was made for: no playlist to keep, no path to
+  remember, nothing to set up. `--playlist` still opens any other list, and a
+  station address on the command line still plays that one station.
+
 - **Changing station stops the one before it.** Pressing another card used to
   leave up to two seconds of the old station playing over the new one, the length
   of the buffer the sink keeps ahead of the device. The switch is now immediate,

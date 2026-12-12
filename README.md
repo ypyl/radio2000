@@ -54,7 +54,13 @@ frame and read what it drew, so `cargo test` covers the board. Its icon lives in
 
 ## How to run
 
-The window, on a playlist:
+The window, on the stations the app carries:
+
+```
+cargo run
+```
+
+Or on another playlist:
 
 ```
 cargo run -- --playlist tests/fixtures/radio-playlist.m3u8
