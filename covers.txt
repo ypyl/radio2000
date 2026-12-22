@@ -1,0 +1,27 @@
+# radio2000 curated covers: URL | from | to | accent | ink | angle | motif | place | weight
+http://n0d.radiojar.com/atr1e8aswa5tv | FF3A160D | FF6E2A0F | FFDA862D | FFFFF4E4 | 200.0 | Disc | TopRight | 0.42
+https://kathy.torontocast.com:1190/stream | FF101218 | FF241A28 | FFC9A45C | FFFFF6E8 | 170.0 | Rays | TopLeft | 0.34
+http://stream.zeno.fm/cygwwun7a5zuv | FF2A0F55 | FF5C1770 | FFFF4FD8 | FFFFF0FB | 210.0 | Bars | Bottom | 0.42
+https://coderadio-admin-v2.freecodecamp.org/listen/coderadio/radio.mp3 | FF0C1A1A | FF102A26 | FF3AC990 | FFE8FFF4 | 190.0 | Grid | TopRight | 0.34
+https://generationdance.lu/radio/8030/hd | FF131848 | FF2335A0 | FF4EB8D1 | FFF0FAFF | 220.0 | Rays | BottomLeft | 0.34
+http://ice6.somafm.com/groovesalad-128-mp3 | FFE6EBD9 | FFB7C79A | FF6F8A4A | FF1C2A16 | 200.0 | Dunes | Bottom | 0.30
+http://dancewave.online/dance.mp3 | FF06263A | FF0A4E68 | FF40B3C2 | FFEAFDFF | 190.0 | Wave | Bottom | 0.36
+https://pub0102.101.ru:8443/stream/personal/aacp/64/261635 | FF390D13 | FF72161C | FFC08A55 | FFFFF0E6 | 200.0 | Blocks | BottomRight | 0.40
+http://185.64.76.49:8000/128 | FF1B1B1F | FF2E2C35 | FFC9A227 | FFF5F0E2 | 180.0 | Disc | Right | 0.34
+https://ice4.somafm.com/seventies-128-mp3 | FFF8E9C9 | FFE7B25E | FFC4472E | FF2A1A0E | 195.0 | Sun | TopRight | 0.34
+https://ice2.somafm.com/deepspaceone-128-mp3 | FF060A1C | FF141040 | FF8A6CFF | FFEDE9FF | 170.0 | Rings | Right | 0.38
+https://ice6.somafm.com/dronezone-256-mp3 | FF232F39 | FF37444F | FF95B0BF | FFEFF5F8 | 185.0 | Rings | Left | 0.30
+https://ice6.somafm.com/spacestation-128-mp3 | FF091026 | FF161D48 | FF58B5CD | FFE9F3FF | 200.0 | Grid | BottomLeft | 0.36
+https://ice6.somafm.com/defcon-256-mp3 | FF0A0A0B | FF151719 | FF75BF2B | FFEFFFE0 | 180.0 | Bands | BottomLeft | 0.38
+https://ice2.somafm.com/thistle-128-mp3 | FF1A2A21 | FF2C3D28 | FF8FA96B | FFF0F5E8 | 200.0 | Dunes | Bottom | 0.34
+https://ice2.somafm.com/folkfwd-128-mp3 | FF2C221A | FF5A3D22 | FFB69666 | FFFFF3E0 | 205.0 | Peaks | Bottom | 0.40
+https://ice6.somafm.com/fluid-128-mp3 | FF0B282C | FF11464B | FF46BAA0 | FFE8FFF8 | 195.0 | Wave | Bottom | 0.36
+https://ice6.somafm.com/suburbsofgoa-128-mp3 | FF2A0D2E | FF6A2434 | FFD1924F | FFFFF0E0 | 190.0 | Rays | TopRight | 0.38
+https://ice6.somafm.com/reggae-128-mp3 | FF0D1F12 | FF1E3A1C | FFC2A13E | FFF2FFE8 | 200.0 | Bands | BottomRight | 0.40
+https://ice2.somafm.com/illstreet-128-mp3 | FFE2EFEA | FFA7CEC6 | FFE4765E | FF12302C | 195.0 | Blocks | BottomRight | 0.36
+https://ice2.somafm.com/missioncontrol-128-mp3 | FF0A192C | FF102C4A | FFF3843C | FFE9F2FF | 185.0 | Disc | TopRight | 0.38
+https://ice2.somafm.com/chillits-128-mp3 | FF231031 | FF4A2342 | FFE48D6E | FFFFF0F0 | 200.0 | Dunes | Bottom | 0.38
+https://ice2.somafm.com/metal-128-mp3 | FF0B0B0D | FF1D1416 | FFC2283A | FFF5EDED | 180.0 | Peaks | Bottom | 0.42
+https://ice6.somafm.com/brfm-128-mp3 | FF1B0D23 | FF3E1B33 | FFE3703A | FFFFF0E8 | 200.0 | Sun | Right | 0.40
+https://ice6.somafm.com/bootliquor-128-mp3 | FF241A12 | FF3E2C1B | FFC08A4E | FFFFF4E4 | 195.0 | Bands | Bottom | 0.38
+https://ice4.somafm.com/xmasinfrisko-128-mp3 | FF0D2417 | FF143320 | FFD93A3A | FFF5FFF0 | 190.0 | Rays | TopRight | 0.38

@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: native build and tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check build (warnings are errors)
+        shell: pwsh
+        run: ./scripts/build.ps1 -Check
+
+      - name: Test
+        shell: pwsh
+        run: ./scripts/test.ps1

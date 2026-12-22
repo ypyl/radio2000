@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>radio2000</title>
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; margin: 0; background: #11131c; color: #f0f3fa; }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 24px; }
+  h1 { font-size: 2.2rem; margin: 0 0 .25rem; }
+  p { line-height: 1.6; color: #c4cedc; }
+  a { color: #f6c453; }
+  ul { line-height: 1.7; color: #c4cedc; }
+  .pill { display: inline-block; padding: .2rem .6rem; border: 1px solid #f6c453; border-radius: 999px; color: #f6c453; font-size: .85rem; }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 28px 0 10px; }
+  .stat { padding: 14px 12px; border: 1px solid #2a2e40; border-radius: 10px; background: #0b0d14; }
+  .stat strong { display: block; font-size: 1.55rem; line-height: 1.1; color: #f6c453; }
+  .stat span { display: block; margin-top: 4px; font-size: .82rem; color: #c4cedc; }
+  .note { font-size: .9rem; color: #9aa5bd; }
+  .shot { display: block; width: 100%; max-width: 340px; height: auto; margin: 28px 0; border: 1px solid #2a2e40; border-radius: 8px; }
+  @media (max-width: 560px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>
+</head>
+<body>
+<main>
+  <span class="pill">Windows x64 &middot; Rust &middot; thin native &middot; ~2 MB idle &middot; no installer</span>
+  <h1>radio2000</h1>
+  <p>A tiny radio player with its station list kept on GitHub. It lives in the notification area, fetches the list at startup and renews it with one small button, and stays tiny: about <strong>2 MB of private memory idle</strong> in the tray and a <strong>318 KB executable</strong>.</p>
+  <div class="stats">
+    <div class="stat"><strong>318 KB</strong><span>executable on disk</span></div>
+    <div class="stat"><strong>2.0 MB</strong><span>idle in the tray</span></div>
+    <div class="stat"><strong>7.6 MB</strong><span>playing MP3 + panel</span></div>
+    <div class="stat"><strong>8.4 MB</strong><span>playing AAC + panel</span></div>
+  </div>
+  <p class="note">Committed private memory, measured on Windows 11 with Performance Monitor on the Rust thin-native build after v0.5.0 (2026-12-20). Panel open idle is 3.8 MB; private working set is 1.4&ndash;7.2 MB. Task Manager's total working set is 12&ndash;35 MB because it includes shared Windows DLLs. The executable is 318 KB. The previous Rust build with bundled UI and audio crates shipped a ~45 MB executable and used ~50 MB of private memory while playing. No bundled runtime, no installer, no account, no telemetry.</p>
+  <img class="shot" src="screenshot.png?v=6" alt="radio2000 popup showing Groove Salad playing above the station list with a circular volume dial in the header">
+  <ul>
+    <li>37 stations in a scrollable list, fetched from GitHub at startup and cached for offline use; small Renew and Close icon buttons sit in the header's top-right corner.</li>
+    <li>The now-playing header shows the station, track and status over that station's cover; click it to pause or resume.</li>
+    <li>Click a station row to play it; click the playing row again to pause and resume at live.</li>
+    <li>A circular volume dial sits in the now-playing header with an arc in the station's accent colour and the percentage in the centre; click or drag around it to set volume, or use the wheel over the header or <code>+</code> / <code>-</code>.</li>
+    <li>Mouse wheel over the list scrolls it. The dial is reachable with Tab and adjusted with the arrow keys.</li>
+    <li>MP3 and AAC streams with live ICY titles, reconnect and stall handling, and one session log for troubleshooting.</li>
+    <li>No account, no telemetry, no runtime to install.</li>
+  </ul>
+  <p><a href="https://github.com/ypyl/radio2000/releases/latest">Download the latest release</a> and run <code>radio2000.exe</code>. Extract the zip first. The app is not code-signed, so Windows may ask for confirmation.</p>
+  <p>The station list and source live at <a href="https://github.com/ypyl/radio2000">github.com/ypyl/radio2000</a>.</p>
+</main>
+</body>
+</html>

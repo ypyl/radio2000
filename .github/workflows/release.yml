@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags: ["radio2000-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the radio2000-v prefix, for example 0.4.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: build and publish
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the version
+        id: version
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.version }}"
+          if (-not $version) { $version = $env:GITHUB_REF_NAME -replace '^radio2000-v', '' }
+          if (-not $version) { throw "no version: push a radio2000-v* tag or pass it by hand" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=radio2000-v$version" >> $env:GITHUB_OUTPUT
+
+      - name: Test
+        shell: pwsh
+        run: ./scripts/test.ps1
+
+      - name: Build
+        shell: pwsh
+        env:
+          RADIO2000_VERSION: ${{ steps.version.outputs.version }}
+        run: ./scripts/build.ps1
+
+      - name: Pack the app
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/radio2000.exe dist/
+          Copy-Item README.md dist/
+          Copy-Item CHANGELOG.md dist/
+          Compress-Archive -Path dist/* -DestinationPath "radio2000-$version-windows-x64.zip" -Force
+
+      - name: Write the release notes
+        shell: pwsh
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $zip = "radio2000-$version-windows-x64.zip"
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          $heading = "## radio2000-v$version"
+          $lines = Get-Content CHANGELOG.md
+          $start = [array]::IndexOf($lines, $heading)
+          if ($start -ge 0) {
+            $end = $start + 1
+            while ($end -lt $lines.Count -and $lines[$end] -notmatch '^## ') { $end++ }
+            $notes = ($lines[($start + 1)..($end - 1)] -join "`n").Trim()
+          } else {
+            $notes = "radio2000 v$version"
+          }
+          $howto = @(
+            "Download ``$zip``, extract it, and run ``radio2000.exe``."
+            "It opens in the notification area on the stations it carries: no installer, no account, no telemetry."
+            ""
+            "The app is not code-signed, so Windows may warn on first run: choose **More info**, then **Run anyway**. To avoid the warning, right-click the zip, choose **Properties**, tick **Unblock**, then extract."
+            ""
+            "SHA-256 of the zip: ``$hash``"
+          ) -join "`n"
+          Set-Content -Path release-notes.md -Value ($howto + "`n`n" + $notes)
+
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ steps.version.outputs.tag }}"
+          $version = "${{ steps.version.outputs.version }}"
+          gh release create $tag --title "radio2000 v$version" --notes-file release-notes.md "radio2000-$version-windows-x64.zip"

@@ -1,0 +1,38 @@
+# radio2000 stations: one per line, Name | URL
+Size Radio | http://n0d.radiojar.com/atr1e8aswa5tv
+CINEMIX Radio | https://kathy.torontocast.com:1190/stream
+Dance FM | http://stream.zeno.fm/cygwwun7a5zuv
+freeCodeCamp.org Code Radio | https://coderadio-admin-v2.freecodecamp.org/listen/coderadio/radio.mp3
+Generation Dance Radio | https://generationdance.lu/radio/8030/hd
+Groove Salad | http://ice6.somafm.com/groovesalad-128-mp3
+Dance Wave! | http://dancewave.online/dance.mp3
+Free Rock | https://pub0102.101.ru:8443/stream/personal/aacp/64/261635
+RadioBOSS Stream | http://185.64.76.49:8000/128
+Left Coast 70s | https://ice4.somafm.com/seventies-128-mp3
+Deep Space One | https://ice2.somafm.com/deepspaceone-128-mp3
+Drone Zone | https://ice6.somafm.com/dronezone-256-mp3
+Space Station Soma | https://ice6.somafm.com/spacestation-128-mp3
+DEF CON Radio | https://ice6.somafm.com/defcon-256-mp3
+ThistleRadio | https://ice2.somafm.com/thistle-128-mp3
+Folk Forward | https://ice2.somafm.com/folkfwd-128-mp3
+Fluid | https://ice6.somafm.com/fluid-128-mp3
+Suburbs of Goa | https://ice6.somafm.com/suburbsofgoa-128-mp3
+Heavyweight Reggae | https://ice6.somafm.com/reggae-128-mp3
+Illinois Street Lounge | https://ice2.somafm.com/illstreet-128-mp3
+Mission Control | https://ice2.somafm.com/missioncontrol-128-mp3
+Chillits Radio | https://ice2.somafm.com/chillits-128-mp3
+Metal Detector | https://ice2.somafm.com/metal-128-mp3
+Black Rock FM | https://ice6.somafm.com/brfm-128-mp3
+Boot Liquor | https://ice6.somafm.com/bootliquor-128-mp3
+Xmas in Frisko | https://ice4.somafm.com/xmasinfrisko-128-mp3
+Radio Paradise Main Mix | https://stream.radioparadise.com/mp3-192
+Radio Paradise Mellow Mix | https://stream.radioparadise.com/mellow-192
+FIP | https://icecast.radiofrance.fr/fip-midfi.mp3
+FIP Jazz | https://icecast.radiofrance.fr/fipjazz-midfi.mp3
+Radio Swiss Classic | https://stream.srg-ssr.ch/m/rsc_de/mp3_128
+NTS 1 | https://stream-relay-geo.ntslive.net/stream
+KEXP | https://kexp.streamguys1.com/kexp160.aac
+WFMU Freeform | https://stream0.wfmu.org/freeform-128k
+SomaFM Lush | https://ice6.somafm.com/lush-128-mp3
+SomaFM Beat Blender | https://ice6.somafm.com/beatblender-128-mp3
+SomaFM Underground 80s | https://ice6.somafm.com/u80s-128-mp3
